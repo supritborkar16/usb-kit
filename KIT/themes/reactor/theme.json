@@ -1,0 +1,21 @@
+{
+  "name": "Reactor",
+  "author": "My USB Kit",
+  "about": "A cold blue core after a star jump",
+  "header": "MY USB KIT",
+  "tagline": "CARRY MY AI ANYWHERE",
+  "status": "CORE ONLINE",
+  "hello": "All systems online.",
+  "goodbye": "Shutting down. Goodbye.",
+  "colors": {
+    "accent": "#00D2FF",
+    "text": "#BEE1F0",
+    "dim": "#006991",
+    "highlight": "#FFB020",
+    "selected": "#003C5A",
+    "title": [
+      "#00E1FF",
+      "#0082FF"
+    ]
+  }
+}

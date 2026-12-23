@@ -1,0 +1,21 @@
+{
+  "name": "Prism",
+  "author": "My USB Kit",
+  "about": "A fall through teal and gold glass",
+  "header": "MY USB KIT",
+  "tagline": "CARRY MY AI ANYWHERE",
+  "status": "LIGHT ALIGNED",
+  "hello": "Light aligned.",
+  "goodbye": "Fading out. Goodbye.",
+  "colors": {
+    "accent": "#22CFA4",
+    "text": "#E6EBD2",
+    "dim": "#2E7A6C",
+    "highlight": "#FFCB3D",
+    "selected": "#0B443C",
+    "title": [
+      "#FFEB82",
+      "#14CDA5"
+    ]
+  }
+}

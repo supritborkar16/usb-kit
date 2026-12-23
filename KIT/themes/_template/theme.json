@@ -1,0 +1,27 @@
+{
+  "name": "Launchpad",
+  "author": "My USB Kit",
+  "about": "Made of plain text files. Copy this one!",
+  "header": "MY USB KIT",
+  "tagline": "CARRY MY AI ANYWHERE",
+  "status": "READY FOR LAUNCH",
+  "hello": "Ready for launch.",
+  "goodbye": "Landing complete. Goodbye.",
+  "coreMs": 150,
+  "openingMs": 260,
+  "colors": {
+    "accent": "#5CFF7A",
+    "text": "#C8F5CF",
+    "dim": "#2F8A45",
+    "highlight": "#FFD84A",
+    "selected": "#0E3F1B",
+    "title": [
+      "#B6FF9A",
+      "#1FD45A"
+    ],
+    "art": [
+      "#D8FFD0",
+      "#22C05A"
+    ]
+  }
+}

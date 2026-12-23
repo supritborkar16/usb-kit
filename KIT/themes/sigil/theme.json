@@ -1,0 +1,21 @@
+{
+  "name": "Sigil",
+  "author": "My USB Kit",
+  "about": "Burning script around a star",
+  "header": "MY USB KIT",
+  "tagline": "CARRY MY AI ANYWHERE",
+  "status": "THE CIRCLE HOLDS",
+  "hello": "The circle is complete.",
+  "goodbye": "The circle closes. Goodbye.",
+  "colors": {
+    "accent": "#FF9A1F",
+    "text": "#F2E2C8",
+    "dim": "#8C5A2B",
+    "highlight": "#FFE45C",
+    "selected": "#4A2406",
+    "title": [
+      "#FFE178",
+      "#FF5F0A"
+    ]
+  }
+}

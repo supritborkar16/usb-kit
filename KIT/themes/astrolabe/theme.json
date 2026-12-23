@@ -1,0 +1,21 @@
+{
+  "name": "Astrolabe",
+  "author": "My USB Kit",
+  "about": "An old star clock around the night Earth",
+  "header": "MY USB KIT",
+  "tagline": "CARRY MY AI ANYWHERE",
+  "status": "STARS IN POSITION",
+  "hello": "The stars are in position.",
+  "goodbye": "The clock is stopped. Goodbye.",
+  "colors": {
+    "accent": "#E8DDB8",
+    "text": "#D2C9AE",
+    "dim": "#7A7058",
+    "highlight": "#FFE9A0",
+    "selected": "#3A3427",
+    "title": [
+      "#FFFAE1",
+      "#A59470"
+    ]
+  }
+}
