@@ -1,8 +1,9 @@
 # Downloads or updates the kit's apps from their official sites.
 # Every file is checked against its published SHA-256 before it is used.
-# Usage: setup.ps1 [-Only Claude|KeePassXC|Python|Firefox] [-NoFirefox]
+# Usage: setup.ps1 [-Only Claude|Codex|OpenCode|Grok|KeePassXC|Python|Firefox] [-NoFirefox]
+# Codex, OpenCode and Grok are only downloaded when you ask for them, here or in the menu's Settings.
 param(
-    [ValidateSet('Claude', 'KeePassXC', 'Python', 'Firefox')][string[]]$Only,
+    [ValidateSet('Claude', 'Codex', 'OpenCode', 'Grok', 'KeePassXC', 'Python', 'Firefox')][string[]]$Only,
     [switch]$NoFirefox
 )
 
@@ -70,16 +71,56 @@ function Install-Claude {
     "Claude Code $v"
 }
 
+function Get-ReleaseFile($Repo, $Pattern) {
+    # A file from a project's latest GitHub release, checked against the SHA-256 GitHub publishes for it.
+    $rel = Invoke-RestMethod "https://api.github.com/repos/$Repo/releases/latest" -Headers @{ 'User-Agent' = 'usb-kit-setup' }
+    $asset = $rel.assets | Where-Object { $_.name -match $Pattern } | Select-Object -First 1
+    if (-not $asset) { throw "The Windows file was not found in the latest $Repo release." }
+    @{ tag = $rel.tag_name; file = Get-Verified $asset.browser_download_url $asset.name ("$($asset.digest)" -replace '^sha256:', '') }
+}
+
+function Install-Codex {
+    # The package holds codex.exe and the sandbox helpers it needs beside it.
+    $rel = Get-ReleaseFile 'openai/codex' '^codex-package-x86_64-pc-windows-msvc\.tar\.gz$'
+    $src = Join-Path $Tmp 'codex'
+    New-Item -ItemType Directory -Force $src | Out-Null
+    & "$env:SystemRoot\System32\tar.exe" -xf $rel.file -C $src
+    if ($LASTEXITCODE -or -not (Test-Path -LiteralPath "$src\bin\codex.exe")) { throw 'The Codex download could not be unpacked.' }
+    Install-Folder $src 'codex'
+    "Codex $($rel.tag -replace '^rust-v', '')"
+}
+
+function Install-OpenCode {
+    $rel = Get-ReleaseFile 'anomalyco/opencode' '^opencode-windows-x64\.zip$'
+    $src = Expand-App $rel.file 'opencode-new'
+    Install-Folder $src 'opencode'
+    "OpenCode $($rel.tag)"
+}
+
+function Install-Grok {
+    $base = 'https://x.ai/cli/unified'
+    $web = New-Object Net.WebClient
+    $v = $web.DownloadString("$base/latest-windows").Trim()
+    if ($v -notmatch '^\d+\.\d+\.\d+$') { throw 'The Grok download service did not return a version.' }
+    $name = "agent-host-$v-windows-x86_64.exe"
+    $sha = ($web.DownloadString("$base/$name.sha256").Trim() -split '\s+')[0]
+    $file = Get-Verified "$base/$name" 'grok.exe' $sha
+    # The checksum sits on the same server, so check who signed the file too.
+    $sig = Get-AuthenticodeSignature -LiteralPath $file
+    if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'O=X Corp\.(,|$)') { throw 'The Grok file is not signed by its maker, so it was not used.' }
+    $dir = Join-Path $Apps 'grok'
+    New-Item -ItemType Directory -Force $dir | Out-Null
+    Move-Item -LiteralPath $file -Destination (Join-Path $dir 'grok.exe') -Force
+    "Grok $v"
+}
+
 function Install-KeePassXC {
-    $rel = Invoke-RestMethod 'https://api.github.com/repos/keepassxreboot/keepassxc/releases/latest' -Headers @{ 'User-Agent' = 'usb-kit-setup' }
-    $asset = $rel.assets | Where-Object { $_.name -match '^KeePassXC-[\d.]+-x64\.zip$' } | Select-Object -First 1
-    if (-not $asset) { throw 'The KeePassXC portable zip was not found in the latest release.' }
-    $zip = Get-Verified $asset.browser_download_url $asset.name ("$($asset.digest)" -replace '^sha256:', '')
-    $src = Expand-App $zip 'KeePassXC'
+    $rel = Get-ReleaseFile 'keepassxreboot/keepassxc' '^KeePassXC-[\d.]+-x64\.zip$'
+    $src = Expand-App $rel.file 'KeePassXC'
     $oldConfig = Join-Path $Apps 'KeePassXC\config'
     if (Test-Path -LiteralPath $oldConfig) { Copy-Item -LiteralPath $oldConfig -Destination $src -Recurse -Force }
     Install-Folder $src 'KeePassXC'
-    "KeePassXC $($rel.tag_name)"
+    "KeePassXC $($rel.tag)"
 }
 
 function Install-Python {

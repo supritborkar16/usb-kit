@@ -1,0 +1,29 @@
+{
+  "name": "OpenCode",
+  "account": "no account to start, it has free models. Type /connect in it to add your own",
+  "setup": "OpenCode",
+  "size": "about 130 MB",
+  "exe": "apps\\opencode\\opencode.exe",
+  "home": "data\\opencode",
+  "login": ["data\\opencode\\opencode.db*"],
+  "loginNote": "Its sign-in and its chats are in one file, so signing out clears both.",
+  "instructions": "config\\opencode\\AGENTS.md",
+  "env": {
+    "XDG_CONFIG_HOME": "{home}\\config",
+    "XDG_DATA_HOME": "{home}\\data",
+    "XDG_CACHE_HOME": "{home}\\cache",
+    "XDG_STATE_HOME": "{home}\\state",
+    "OPENCODE_DISABLE_CLAUDE_CODE": "1"
+  },
+  "ignore": [
+    "OPENCODE_CONFIG", "OPENCODE_CONFIG_DIR", "OPENCODE_API_KEY",
+    "ANTHROPIC_API_KEY", "OPENAI_API_KEY", "GEMINI_API_KEY", "XAI_API_KEY", "OPENROUTER_API_KEY"
+  ],
+  "args": ["--standalone"],
+  "access": {
+    "look": { "env": { "OPENCODE_CONFIG_CONTENT": "{\"autoupdate\":false,\"permissions\":[{\"action\":\"edit\",\"resource\":\"*\",\"effect\":\"deny\"},{\"action\":\"shell\",\"resource\":\"*\",\"effect\":\"deny\"},{\"action\":\"subagent\",\"resource\":\"*\",\"effect\":\"deny\"}]}" } },
+    "ask":  { "env": { "OPENCODE_CONFIG_CONTENT": "{\"autoupdate\":false,\"permissions\":[{\"action\":\"edit\",\"resource\":\"*\",\"effect\":\"ask\"},{\"action\":\"shell\",\"resource\":\"*\",\"effect\":\"ask\"}],\"agents\":{\"explore\":{\"permissions\":[{\"action\":\"shell\",\"resource\":\"*\",\"effect\":\"ask\"}]}}}" } },
+    "full": { "args": ["--auto"], "env": { "OPENCODE_CONFIG_CONTENT": "{\"autoupdate\":false}" } }
+  },
+  "prompt": ["--prompt", "{prompt}"]
+}

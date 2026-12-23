@@ -1,0 +1,20 @@
+{
+  "name": "Codex",
+  "account": "a ChatGPT account",
+  "setup": "Codex",
+  "size": "about 210 MB",
+  "exe": "apps\\codex\\bin\\codex.exe",
+  "home": "data\\codex",
+  "login": ["auth.json"],
+  "logout": ["logout"],
+  "instructions": "AGENTS.md",
+  "env": { "CODEX_HOME": "{home}" },
+  "ignore": ["OPENAI_API_KEY", "CODEX_API_KEY", "OPENAI_BASE_URL"],
+  "args": ["-c", "cli_auth_credentials_store=file", "-c", "check_for_update_on_startup=false"],
+  "access": {
+    "look": { "args": ["--sandbox", "read-only", "--ask-for-approval", "never"] },
+    "ask":  { "args": ["--sandbox", "read-only", "--ask-for-approval", "on-request"] },
+    "full": { "args": ["--dangerously-bypass-approvals-and-sandbox"] }
+  },
+  "prompt": ["{prompt}"]
+}

@@ -1,0 +1,26 @@
+{
+  "name": "Claude Code",
+  "account": "a Claude plan that includes Claude Code",
+  "setup": "Claude",
+  "size": "about 250 MB",
+  "exe": "apps\\claude\\claude.exe",
+  "home": "data\\claude",
+  "login": [".credentials.json"],
+  "logout": ["auth", "logout"],
+  "instructions": "CLAUDE.md",
+  "env": {
+    "CLAUDE_CONFIG_DIR": "{home}",
+    "CLAUDE_CODE_TMPDIR": "{tmp}",
+    "DISABLE_AUTOUPDATER": "1"
+  },
+  "ignore": [
+    "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL",
+    "CLAUDE_CODE_OAUTH_TOKEN", "CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX"
+  ],
+  "access": {
+    "look": { "args": ["--permission-mode", "manual", "--disallowedTools=Edit,Write,NotebookEdit,Bash,PowerShell"] },
+    "ask":  { "args": ["--permission-mode", "manual"] },
+    "full": { "args": ["--permission-mode", "bypassPermissions"] }
+  },
+  "prompt": ["{prompt}"]
+}
