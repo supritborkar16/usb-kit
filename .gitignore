@@ -1,0 +1,21 @@
+# Downloaded programs: KIT/Setup.bat fetches these
+/KIT/apps/
+
+# Private: settings, Claude login and history, vault, ideas
+/KIT/data/
+/KIT/ideas/
+*.kdbx
+.credentials.json
+.env
+
+# Local tools
+/.claude/
+/tools/preview/
+__pycache__/
+*.pyc
+
+# Windows
+System Volume Information/
+$RECYCLE.BIN/
+Thumbs.db
+desktop.ini
