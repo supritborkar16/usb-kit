@@ -5,6 +5,11 @@
 /KIT/data/
 /KIT/ideas/
 *.kdbx
+
+# Art copied from websites with the A key: it belongs to its artists
+/KIT/themes/art-*/
+
+# Logins
 .credentials.json
 .env
 

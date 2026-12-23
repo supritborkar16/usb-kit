@@ -11,9 +11,7 @@ $ErrorActionPreference = 'Stop'
 
 # ---------------------------------------------------------------- paths and settings
 $Kit      = Split-Path -Parent $PSScriptRoot
-$Art      = Join-Path $PSScriptRoot 'art'
 $Data     = Join-Path $Kit 'data'
-$ClaudeCfg = Join-Path $Data 'claude'
 $Tmp      = Join-Path $Data 'tmp'
 $Vault    = Join-Path $Data 'vault\vault.kdbx'
 $Scripts  = Join-Path $Kit 'scripts'
@@ -23,27 +21,29 @@ $Drive    = (Split-Path -Qualifier $Kit)
 $Utf8     = New-Object Text.UTF8Encoding $false
 
 $Apps = [ordered]@{
-    'Claude Code' = Join-Path $Kit 'apps\claude\claude.exe'
     'Firefox'     = Join-Path $Kit 'apps\FirefoxPortable\FirefoxPortable.exe'
     'KeePassXC'   = Join-Path $Kit 'apps\KeePassXC\KeePassXC.exe'
     'Python'      = Join-Path $Kit 'apps\python\python.exe'
 }
 
-$Set = @{ staySignedIn = $true; animations = $true; sound = $true; voice = $true }
+$Set = @{ staySignedIn = $true; animations = $true; sound = $true; voice = $true; transparent = $false; theme = 'reactor'; agent = 'claude'; access = 'ask'; place = 'pc' }
 try {
     $saved = Get-Content -LiteralPath $CfgFile -Raw | ConvertFrom-Json
-    foreach ($k in @($Set.Keys)) { if ($saved.$k -is [bool]) { $Set[$k] = $saved.$k } }
+    foreach ($k in @($Set.Keys)) { if ($null -ne $saved.$k -and $saved.$k.GetType() -eq $Set[$k].GetType()) { $Set[$k] = $saved.$k } }
 } catch { }   # first run, or a damaged file: use the defaults
 
 function Save-Settings { [IO.File]::WriteAllText($CfgFile, ($Set | ConvertTo-Json), $Utf8) }
 
 # ---------------------------------------------------------------- screen helpers
 $E = [string][char]27
-$C = @{
-    cyan = "$E[38;2;0;210;255m"; dim = "$E[38;2;0;105;145m"; text = "$E[38;2;190;225;240m"
-    white = "$E[38;2;255;255;255m"; amber = "$E[38;2;255;176;32m"; red = "$E[38;2;255;80;80m"
-    green = "$E[38;2;60;255;170m"; bar = "$E[48;2;0;60;90m"; black = "$E[48;2;0;0;0m"
+$C = @{   # Use-Theme adds the theme's own colours
+    white = "$E[38;2;255;255;255m"; red = "$E[38;2;255;80;80m"; green = "$E[38;2;60;255;170m"; black = "$E[48;2;0;0;0m"
 }
+function Set-Background {
+    # 49 = the terminal's own background, which shows through if the terminal is see-through.
+    $C.black = if ($Set.transparent) { "$E[49m" } else { "$E[48;2;0;0;0m" }
+}
+Set-Background
 $HLine = [string][char]0x2500
 $Block = [string][char]0x2588
 $Shade = [string][char]0x2591
@@ -71,34 +71,262 @@ function Test-Window {
     ([Console]::WindowWidth -ge $Wide) -and ([Console]::WindowHeight -ge $High)
 }
 
-function Read-Art($name) {
-    # Turns "row;col;text" lines into one ready-to-print string per frame.
+function Remove-Black([string]$frame) {
+    # Drawn art uses black only as a background (see to_cells in tools\artkit.py), so this is enough.
+    $frame.Replace("$E[48;2;0;0;0m", "$E[49m")
+}
+
+# ---------------------------------------------------------------- themes
+# A theme is a folder in KIT\themes with a theme.json and art files. It holds only data: nothing
+# in it is ever run, and only colour codes are let through to the screen. See KIT\themes\README.md.
+$Themes = Join-Path $Kit 'themes'
+$Defaults = @{
+    accent = '#00D2FF'; text = '#BEE1F0'; dim = '#006991'; highlight = '#FFB020'; selected = '#003C5A'
+    title = @('#00E1FF', '#0082FF')
+}
+$BadCodes = New-Object Regex '\x1b(?!\[[34]8;2;\d{1,3};\d{1,3};\d{1,3}m)|[\x00-\x1a\x1c-\x1f\x7f-\x9f]', 'Compiled'
+
+function Get-Rgb($hex) {
+    if ("$hex" -notmatch '^#[0-9a-fA-F]{6}$') { throw "'$hex' is not a colour. Write it like #00D2FF." }
+    , @(1, 3, 5 | ForEach-Object { [Convert]::ToInt32($hex.Substring($_, 2), 16) })
+}
+function Get-Mix($from, $to, $t) {
+    # Colour code for a point between two colours.
+    "$E[38;2;$([int]($from[0] + ($to[0] - $from[0]) * $t));$([int]($from[1] + ($to[1] - $from[1]) * $t));$([int]($from[2] + ($to[2] - $from[2]) * $t))m"
+}
+
+function Get-ThemeIds {
+    $ids = @(Get-ChildItem -LiteralPath $Themes -Directory -ErrorAction SilentlyContinue |
+        Where-Object { $_.Name -notlike '_*' -and (Test-Path -LiteralPath (Join-Path $_.FullName 'theme.json')) } | Sort-Object Name | ForEach-Object { $_.Name })
+    @($ids | Where-Object { $_ -eq 'reactor' }) + @($ids | Where-Object { $_ -ne 'reactor' })
+}
+
+function Read-Theme($id) {
+    # Missing settings fall back to the defaults, so a theme.json can be as short as {}.
+    $dir = Join-Path $Themes $id
+    $t = @{
+        id = $id; dir = $dir; name = $id; author = ''; about = ''; header = 'MY USB KIT'; tagline = 'CARRY MY AI ANYWHERE'
+        status = 'CORE ONLINE'; hello = 'All systems online.'; goodbye = 'Shutting down. Goodbye.'; coreMs = 200; openingMs = 200
+    }
+    $json = $null
+    try { if ($id) { $json = [IO.File]::ReadAllText((Join-Path $dir 'theme.json')) | ConvertFrom-Json } }
+    catch { throw 'theme.json is broken: check commas and quotes' }
+    $longest = @{ name = 14; about = 41; header = 20; tagline = 60; status = 40; author = 30; hello = 200; goodbye = 200 }
+    foreach ($k in $longest.Keys) {
+        if ($json.$k -is [string]) {
+            $v = $json.$k -replace '[\x00-\x1f\x7f-\x9f]', ''
+            $t[$k] = $v.Substring(0, [Math]::Min($v.Length, $longest[$k]))
+        }
+    }
+    foreach ($k in 'coreMs', 'openingMs') { if ($json.$k -as [int]) { $t[$k] = [Math]::Max(40, [Math]::Min(5000, [int]$json.$k)) } }
+    $hex = @{}
+    foreach ($k in $Defaults.Keys) { $hex[$k] = if ($json.colors.$k) { $json.colors.$k } else { $Defaults[$k] } }
+    $t.rgb = @{}
+    foreach ($k in 'accent', 'text', 'dim', 'highlight', 'selected') { $t.rgb[$k] = Get-Rgb $hex[$k] }
+    $pair = @($hex.title)
+    $t.title = @((Get-Rgb $pair[0]), (Get-Rgb $pair[-1]))
+    $pair = if ($json.colors.art) { @($json.colors.art) } else { $pair }
+    $t.art = @((Get-Rgb $pair[0]), (Get-Rgb $pair[-1]))
+    $t
+}
+
+function Use-Theme($id) {
+    # Switches the colours and words. Returns what was wrong with the theme, if anything.
+    $problem = $null
+    try { $t = Read-Theme $id }
+    catch { $problem = $_.Exception.Message; $t = Read-Theme ''; $t.id = $id; $t.name = $id; $t.dir = Join-Path $Themes $id }
+    $t.problem = $problem
+    $script:T = $t
+    foreach ($k in 'accent', 'text', 'dim', 'highlight') { $C[$k] = "$E[38;2;$($t.rgb[$k] -join ';')m" }
+    $C.bar = "$E[48;2;$($t.rgb.selected -join ';')m"
+    $C.flash = "$E[48;2;$($t.rgb.accent -join ';')m$E[38;2;0;0;0m"
+    $problem
+}
+
+function Find-ThemeFile($name, [string[]]$types) {
+    foreach ($type in $types) {
+        $file = Join-Path $T.dir "$name.$type"
+        if ($T.dir -and (Test-Path -LiteralPath $file -PathType Leaf)) { return $file }
+    }
+}
+
+function Read-TextArt($file, $row, $col, $w, $h) {
+    # Plain text art. A line with only === starts the next frame. All frames share one centred box.
+    $text = $BadCodes.Replace(([IO.File]::ReadAllText($file) -replace "`r", '' -replace "`t", '    ' -replace "`n", [char]0xE000), '')
+    $text = $text.Replace($E, '')
+    $shots = @(($text.TrimEnd([char]0xE000) -split "$([char]0xE000)=== *$([char]0xE000)") | ForEach-Object { , @($_.Split([char]0xE000)) })
+    $tall = 1; $broad = 1
+    foreach ($s in $shots) {
+        $tall = [Math]::Max($tall, $s.Count)
+        foreach ($l in $s) { $broad = [Math]::Max($broad, $l.TrimEnd().Length) }
+    }
+    $top = [Math]::Max(0, [int][Math]::Floor(($h - $tall) / 2)); $left = [Math]::Max(0, [int][Math]::Floor(($w - $broad) / 2))
     $frames = New-Object Collections.Generic.List[string]
+    foreach ($s in $shots) {
+        $sb = New-Object Text.StringBuilder
+        for ($r = 0; $r -lt $h; $r++) {
+            $line = if ($r -ge $top -and $r - $top -lt $s.Count) { (' ' * $left) + $s[$r - $top] } else { '' }
+            [void]$sb.Append((At ($row + $r) $col)).Append((Get-Mix $T.art[0] $T.art[1] ($r / $h))).Append($line.PadRight($w).Substring(0, $w))
+        }
+        $frames.Add($sb.ToString())
+    }
+    , $frames
+}
+
+function Read-Art($file, [scriptblock]$EachFrame) {
+    # Drawn art. Turns "row;col;text" lines into one ready-to-print string per frame, and hands
+    # over each one as soon as it is read. Stops early when the receiver returns $false.
     $sb = New-Object Text.StringBuilder
-    $zip = New-Object IO.Compression.GZipStream ([IO.File]::OpenRead((Join-Path $Art $name))), ([IO.Compression.CompressionMode]::Decompress)
+    $zip = New-Object IO.Compression.GZipStream ([IO.File]::OpenRead($file)), ([IO.Compression.CompressionMode]::Decompress)
     $reader = New-Object IO.StreamReader $zip, $Utf8
     try {
         [void]$reader.ReadLine()
         while ($null -ne ($line = $reader.ReadLine())) {
-            if ($line -eq 'F') { $frames.Add($sb.ToString()); [void]$sb.Clear(); continue }
+            if ($line -eq 'F') {
+                if ((& $EachFrame $sb.ToString()) -eq $false) { return }
+                [void]$sb.Clear(); continue
+            }
             $p = $line.Split([char[]]';', 3)
+            if ($BadCodes.IsMatch($p[2])) { throw "$(Split-Path -Leaf $file) contains codes that are not allowed." }
             [void]$sb.Append("$E[$($script:Row0 + [int]$p[0]);$($script:Col0 + [int]$p[1])H").Append($p[2])
         }
-        $frames.Add($sb.ToString())
+        [void](& $EachFrame $sb.ToString())
     } finally { $reader.Close() }
-    , $frames
 }
 
-function Show-Frames($frames, $ms) {
-    # Plays frames at a steady pace; any key skips.
-    $clock = [Diagnostics.Stopwatch]::StartNew(); $n = 0
-    foreach ($f in $frames) {
-        Out-Raw $f
-        $n++
-        $wait = $n * $ms - $clock.ElapsedMilliseconds
-        if ($wait -gt 0) { Start-Sleep -Milliseconds $wait }
-        if ([Console]::KeyAvailable) { Clear-Keys; return }
+function Read-Title {
+    # The big title, coloured left to right, plus the frames of a glint passing over it.
+    $file = Find-ThemeFile 'title' 'txt'
+    if (-not $file) { $file = Join-Path $PSScriptRoot 'title.txt' }
+    $lines = @([IO.File]::ReadAllLines($file) | Select-Object -First 6 | ForEach-Object { $BadCodes.Replace($_, '').Replace($E, '') })
+    $w = [Math]::Min(66, [int]($lines | Measure-Object Length -Maximum).Maximum)
+    if ($w -lt 1) { throw 'title.txt is empty.' }
+    $lines = @($lines | ForEach-Object { $_.PadRight($w).Substring(0, $w) })
+    $from, $to = $T.title
+    $tint = New-Object 'double[,]' $w, 3
+    for ($q = 0; $q -lt $w; $q++) { for ($i = 0; $i -lt 3; $i++) { $tint[$q, $i] = $from[$i] + ($to[$i] - $from[$i]) * $q / $w } }
+    $cells = @(foreach ($l in $lines) {
+        , [string[]]@(for ($q = 0; $q -lt $w; $q++) { "$E[38;2;$([int]$tint[$q, 0]);$([int]$tint[$q, 1]);$([int]$tint[$q, 2])m$($l[$q])" })
+    })
+    $still = -join $(for ($r = 0; $r -lt $lines.Count; $r++) { "$(At (2 + $r) 50)$($C.black)$(-join $cells[$r])" })
+    $white = @(0..8 | ForEach-Object { [Math]::Exp(-[Math]::Pow($_ / 4, 2)) })
+    $frames = New-Object Collections.Generic.List[string]
+    for ($f = 0; $f -lt 60; $f++) {
+        $mid = [int](-10 + $f * 2.4)
+        if ($mid - 8 -ge $w) { $frames.Add($still); continue }
+        $sb = New-Object Text.StringBuilder
+        for ($r = 0; $r -lt $lines.Count; $r++) {
+            $lo = [Math]::Max(0, $mid + $r - 7); $hi = [Math]::Min($w - 1, $mid + $r + 7)
+            [void]$sb.Append((At (2 + $r) 50)).Append($C.black)
+            if ($hi -lt $lo) { [void]$sb.Append([string]::Concat($cells[$r])); continue }
+            [void]$sb.Append([string]::Join('', $cells[$r], 0, $lo))
+            for ($q = $lo; $q -le $hi; $q++) {
+                $k = $white[[Math]::Abs($q - $mid - $r)]
+                $x = $tint[$q, 0]; $y = $tint[$q, 1]; $z = $tint[$q, 2]
+                [void]$sb.Append("$E[38;2;$([int]($x + (255 - $x) * $k));$([int]($y + (255 - $y) * $k));$([int]($z + (255 - $z) * $k))m").Append($lines[$r][$q])
+            }
+            [void]$sb.Append([string]::Join('', $cells[$r], $hi + 1, $w - $hi - 1))
+        }
+        $frames.Add($sb.ToString())
     }
+    @{ frames = $frames; still = $still; cells = $cells; width = $w }
+}
+
+function Get-TitleReveal($title, $step) {
+    # Step 0 to 28 of the title appearing out of noise, left to right.
+    $noise = '01<>/\|#%$&*+=?'
+    $sb = New-Object Text.StringBuilder
+    $w = $title.width
+    $done = [Math]::Max(0, [Math]::Min($w, [int]($w * ($step / 26 - 0.32) / 0.6)))
+    $seen = [Math]::Max($done, [Math]::Min($w, [int]($w * $step / 26 / 0.6)))
+    for ($r = 0; $r -lt $title.cells.Count; $r++) {
+        [void]$sb.Append((At (2 + $r) 50)).Append($C.black).Append([string]::Join('', $title.cells[$r], 0, $done)).Append($C.dim)
+        for ($q = $done; $q -lt $seen; $q++) { [void]$sb.Append($(if ($title.cells[$r][$q][-1] -eq ' ') { ' ' } else { $noise[(Get-Random $noise.Length)] })) }
+    }
+    $sb.ToString()
+}
+
+$script:Loaded = @{}
+function Get-ThemeArt {
+    # Core and title of the current theme, placed for the current window size.
+    # A theme with a broken or missing file borrows the original look, and says so.
+    $size = "$([Console]::WindowWidth)x$([Console]::WindowHeight)"
+    $key = "$($T.id)|$size"
+    if ($script:Loaded[$key]) { return $script:Loaded[$key] }
+    $art = @{ size = $size; hold = 1; problem = $null; core = New-Object Collections.Generic.List[string] }
+    try {
+        $file = Find-ThemeFile 'core' 'txt', 'gz'
+        if (-not $file) { throw 'There is no core.txt or core.gz.' }
+        if ($file -like '*.txt') { $art.core = Read-TextArt $file 3 3 40 20; $art.hold = [Math]::Max(1, [int]($T.coreMs / 50)) }
+        else { Read-Art $file { param($f) $art.core.Add($f) } }
+    } catch {
+        $art.problem = $_.Exception.Message
+        $art.core.Clear(); $art.hold = 1
+        try { Read-Art (Join-Path $Themes 'reactor\core.gz') { param($f) $art.core.Add($f) } } catch { $art.core.Clear(); $art.core.Add('') }
+    }
+    try { $art.title = Read-Title }
+    catch { $art.problem = $_.Exception.Message; $art.title = @{ frames = @(''); still = ''; cells = @(); width = 1 } }
+    $script:Loaded[$key] = $art
+    $art
+}
+
+function Show-Steady($clock, $n, $ms) {
+    # Waits until frame n is due. False when a key was pressed, which skips the rest.
+    $wait = $n * $ms - $clock.ElapsedMilliseconds
+    if ($wait -gt 0) { Start-Sleep -Milliseconds $wait }
+    if ([Console]::KeyAvailable) { Clear-Keys; return $false }
+    $true
+}
+
+function Show-Opening {
+    # The theme's own opening, or its core appearing line by line if it has none.
+    if (-not $Set.animations -or -not (Test-Window)) { return }
+    $art = Get-ThemeArt
+    Clear-All
+    Out-Raw "$E[?25l"
+    $file = Find-ThemeFile 'opening' 'txt', 'gz'
+    $own = Find-ThemeFile 'opening' 'wav'
+    $state = @{ n = 0; clock = $null }
+    try {
+        if ($file -like '*.gz') {
+            Read-Art $file {
+                param($f)
+                if (-not $state.clock) { Play 'opening'; $state.clock = [Diagnostics.Stopwatch]::StartNew() }
+                if ($Set.transparent) { $f = Remove-Black $f }
+                if ($state.n -ge 96) { $f += Get-TitleReveal $art.title ($state.n - 96) }
+                Out-Raw "$E[?2026h$f$E[?2026l"
+                $state.n++
+                Show-Steady $state.clock $state.n 40
+            }
+            return
+        }
+        if ($own) { Play 'opening' } else { Play 'launch' }
+        $clock = [Diagnostics.Stopwatch]::StartNew(); $n = 0
+        if ($file) {
+            foreach ($f in (Read-TextArt $file 1 1 $Wide $High)) { Out-Raw $f; $n++; if (-not (Show-Steady $clock $n $T.openingMs)) { return } }
+            Clear-All
+            $clock.Restart(); $n = 0
+        }
+        $rows = @((Get-CoreFrame $art 0) -split "(?=$E\[\d+;\d+H)" | Where-Object { $_ })
+        for ($i = 0; $i -lt 29; $i++) {
+            $out = Get-TitleReveal $art.title $i
+            if ($i -lt $rows.Count) { $out = $rows[$i] + $out }
+            if ($i -lt 19) { $out += "$(At (4 + $i) 3)$($C.black)$($C.highlight)$($HLine * 40)" }
+            Out-Raw $out
+            $n++
+            if (-not (Show-Steady $clock $n 45)) { return }
+        }
+    } catch { $script:Note = $null; Show-Note 'THE OPENING COULD NOT PLAY' $_.Exception.Message }
+}
+
+function Show-Closing {
+    if (-not $Set.animations -or -not (Test-Window)) { return }
+    $file = Find-ThemeFile 'closing' 'gz'
+    if (-not $file) { return }
+    Clear-All
+    Play 'closing'
+    $state = @{ n = 0; clock = [Diagnostics.Stopwatch]::StartNew() }
+    try { Read-Art $file { param($f) Out-Raw $(if ($Set.transparent) { Remove-Black $f } else { $f }); $state.n++; Show-Steady $state.clock $state.n 40 } } catch { }
 }
 
 function Show-Decode($r, $col, $text, $colour) {
@@ -117,7 +345,9 @@ function Show-Decode($r, $col, $text, $colour) {
 
 function Play($name) {
     if (-not $Set.sound) { return }
-    try { (New-Object Media.SoundPlayer (Join-Path $Art "$name.wav")).Play() } catch { }
+    $file = Find-ThemeFile $name 'wav'
+    if (-not $file) { $file = Join-Path $Themes "reactor\$name.wav" }
+    try { (New-Object Media.SoundPlayer $file).Play() } catch { }
 }
 
 $script:Speaker = $null
@@ -139,12 +369,12 @@ function Show-Page($title) {
     Clear-All
     $script:Row0 = 0; $script:Col0 = 0
     Out-Raw "$E[?25l$(At 2 3)$($C.dim)$($HLine * 3)$(At 4 3)$($C.dim)$($HLine * 60)"
-    Show-Decode 2 7 $title.ToUpper() $C.cyan
+    Show-Decode 2 7 $title.ToUpper() $C.accent
     Out-Raw "$(At 6 1)$E[?25h"
 }
 function Say-Line($text = '', $colour = $C.text) { Out-Raw "  $colour$text$($C.text)`r`n" }
 function Ask($prompt) {
-    Out-Raw "`r`n  $($C.amber)$prompt`r`n  $($C.cyan)> $($C.white)"
+    Out-Raw "`r`n  $($C.highlight)$prompt`r`n  $($C.accent)> $($C.white)"
     $answer = $Host.UI.ReadLine()
     Out-Raw $C.text
     "$answer".Trim()
@@ -168,31 +398,8 @@ function Test-App($name) {
 }
 
 # ---------------------------------------------------------------- features
-function Remove-Login {
-    # Signs out of Claude on this stick and makes sure the saved login is gone.
-    $file = Join-Path $ClaudeCfg '.credentials.json'
-    if (-not (Test-Path -LiteralPath $file)) { return }
-    if (Test-Path -LiteralPath $Apps['Claude Code']) {
-        try { Invoke-WithClaudeEnv { & $Apps['Claude Code'] auth logout | Out-Null } } catch { }
-    }
-    if (Test-Path -LiteralPath $file) { Remove-Item -LiteralPath $file -Force }
-}
-
-function Invoke-WithClaudeEnv([scriptblock]$Action) {
-    # Settings, history and login go to the stick. The PC's own Claude keys are ignored.
-    $new = @{
-        CLAUDE_CONFIG_DIR = $ClaudeCfg; CLAUDE_CODE_TMPDIR = $Tmp; DISABLE_AUTOUPDATER = '1'
-        ANTHROPIC_API_KEY = $null; ANTHROPIC_AUTH_TOKEN = $null; ANTHROPIC_BASE_URL = $null
-        CLAUDE_CODE_OAUTH_TOKEN = $null; CLAUDE_CODE_USE_BEDROCK = $null; CLAUDE_CODE_USE_VERTEX = $null
-    }
-    $old = @{}
-    foreach ($k in $new.Keys) {
-        $old[$k] = [Environment]::GetEnvironmentVariable($k)
-        [Environment]::SetEnvironmentVariable($k, $new[$k])
-    }
-    try { & $Action }
-    finally { foreach ($k in $old.Keys) { [Environment]::SetEnvironmentVariable($k, $old[$k]) } }
-}
+. (Join-Path $PSScriptRoot 'agents.ps1')
+. (Join-Path $PSScriptRoot 'settings.ps1')
 
 function Select-Folder {
     while ($true) {
@@ -201,67 +408,13 @@ function Select-Folder {
         if (-not $path) {
             Add-Type -AssemblyName System.Windows.Forms
             $owner = New-Object Windows.Forms.Form -Property @{ TopMost = $true }
-            $dialog = New-Object Windows.Forms.FolderBrowserDialog -Property @{ Description = 'Choose the folder Claude should work in' }
+            $dialog = New-Object Windows.Forms.FolderBrowserDialog -Property @{ Description = 'Choose the folder to work in' }
             try { if ($dialog.ShowDialog($owner) -eq 'OK') { $path = $dialog.SelectedPath } }
             finally { $dialog.Dispose(); $owner.Dispose() }
             if (-not $path) { continue }
         }
         if (Test-Path -LiteralPath $path -PathType Container) { return (Resolve-Path -LiteralPath $path).ProviderPath }
         Say-Line "I can't find a folder called: $path" $C.red
-    }
-}
-
-function Start-Claude {
-    if (-not (Test-App 'Claude Code')) { return }
-    Show-Page 'Claude Code'
-    $folder = Select-Folder
-    if (-not $folder) { return }
-    Say-Line "Folder: $folder" $C.green
-    Say-Line
-    Say-Line '1  Just open Claude here'
-    Say-Line '2  Scan this folder and explain what is in it'
-    Say-Line '3  Find a file by describing it'
-    Say-Line '4  Explain one file'
-    $safe = 'Do not change, move or delete anything.'
-    $prompt = $null
-    switch (Ask 'What do you want to do? (Enter = 1, 0 = back)') {
-        '0' { return }
-        '2' { $prompt = "Scan this folder and explain in simple words what is in it, what the main files are for, and anything unusual. $safe" }
-        '3' {
-            $what = Ask 'Describe the file you are looking for'
-            if (-not $what) { return }
-            $prompt = "Find files in this folder and its subfolders that match this description, and list their full paths with a short reason for each: $what. $safe"
-        }
-        '4' {
-            $what = Ask 'Which file? Type its name or path'
-            if (-not $what) { return }
-            $prompt = "Explain this file in simple words, including what it is for: $what. $safe"
-        }
-    }
-    if (-not (Test-Path -LiteralPath (Join-Path $ClaudeCfg '.credentials.json'))) {
-        Say-Line
-        Say-Line 'You are not signed in on this stick yet. Claude will ask you to sign in.' $C.amber
-        Say-Line 'On a PC that is not yours, open the sign-in link in the Firefox on this stick,'
-        Say-Line "or that PC's browser may keep you signed in to claude.ai."
-        Out-Raw "`r`n  $($C.dim)Press any key to start Claude...$($C.text)"
-        Clear-Keys; [void][Console]::ReadKey($true)
-    }
-    Say 'Opening Claude.'
-    Out-Raw "$E[0m$E[2J$E[H$E[?25h`r`n  Loading Claude Code from the stick. The first start can take a minute...`r`n"
-    Push-Location -LiteralPath $folder
-    try {
-        Invoke-WithClaudeEnv {
-            # Windows PowerShell does not escape double quotes for programs, so swap them.
-            if ($prompt) { & $Apps['Claude Code'] ($prompt -replace '"', "'") } else { & $Apps['Claude Code'] }
-        }
-    } finally {
-        Pop-Location
-        if (-not $Set.staySignedIn) { Remove-Login }
-    }
-    if ($LASTEXITCODE) {
-        Say-Line
-        Say-Line "Claude Code closed with error code $LASTEXITCODE. Any message is shown above." $C.red
-        Wait-Key
     }
 }
 
@@ -295,7 +448,7 @@ function Start-Vault {
     Say-Line '1. Click Create Database and follow the steps.'
     Say-Line '2. Choose a long master password. Nobody can recover it for you.'
     Say-Line '3. Save the file with exactly this name and place:'
-    Say-Line "   $Vault" $C.cyan
+    Say-Line "   $Vault" $C.accent
     Say-Line
     Say-Line 'After that, this menu option opens your vault directly.'
     Start-Process -FilePath $Apps['KeePassXC']
@@ -358,9 +511,9 @@ function Search-Ideas {
         $when = $Matches[1]; $body = $Matches[2]
         if ($words) {
             $any = ($words | ForEach-Object { [regex]::Escape($_) }) -join '|'
-            $body = [regex]::Replace($body, $any, { param($m) "$($C.amber)$($m.Value)$($C.text)" }, 'IgnoreCase')
+            $body = [regex]::Replace($body, $any, { param($m) "$($C.highlight)$($m.Value)$($C.text)" }, 'IgnoreCase')
         }
-        Out-Raw "  $($C.cyan)$when$($C.text)  $body`r`n"
+        Out-Raw "  $($C.accent)$when$($C.text)  $body`r`n"
     }
     Say-Line
     Say-Line "$(@($shown).Count) shown, $($all.Count) saved in total." $C.dim
@@ -372,65 +525,40 @@ function Show-Check {
     foreach ($name in $Apps.Keys) {
         if (Test-Path -LiteralPath $Apps[$name]) { Say-Line "OK       $name" $C.green } else { Say-Line "MISSING  $name (run KIT\Setup.bat)" $C.red }
     }
-    $signed = if (Test-Path -LiteralPath (Join-Path $ClaudeCfg '.credentials.json')) { 'yes' } else { 'no' }
+    foreach ($a in @(Get-Agents)) {
+        if (Test-Agent $a) { Say-Line "OK       $($a.name)" $C.green } else { Say-Line "-        $($a.name) (optional, download it in Settings)" $C.dim }
+    }
+    $signed = @(Get-Agents | Where-Object { Get-LoginFiles $_ } | ForEach-Object { $_.name }) -join ', '
+    if (-not $signed) { $signed = 'none' }
     $hasVault = if (Test-Path -LiteralPath $Vault) { 'created' } else { 'not created yet' }
-    $net = if ([Net.NetworkInformation.NetworkInterface]::GetIsNetworkAvailable()) { 'network connected' } else { 'no network (Claude Code needs internet)' }
+    $net = if ([Net.NetworkInformation.NetworkInterface]::GetIsNetworkAvailable()) { 'network connected' } else { 'no network (the AI agents need internet)' }
     Say-Line
     Say-Line "Running from:         $Kit"
-    Say-Line "Claude login saved:   $signed"
+    Say-Line "Agent logins saved:   $signed"
     Say-Line "Vault:                $hasVault"
     Say-Line "Internet:             $net"
     Say-Line
-    Say-Line 'What stays on this PC after you remove the stick' $C.amber
+    Say-Line 'What stays on this PC after you remove the stick' $C.highlight
     Say-Line '- Windows records that this USB stick was plugged in and which programs ran.'
-    Say-Line '- Files you save, download or let Claude change on this PC.'
+    Say-Line '- Files you save, download or let an agent change on this PC.'
     Say-Line '- Your claude.ai sign-in, if you signed in using this PC''s own browser.'
     Say-Line '- A few small leftovers from the apps. README.md has the full list.'
     Wait-Key
 }
 
-function Show-Settings {
-    $items = @(
-        @('staySignedIn', 'Stay signed in to Claude', 'Off = sign out every time Claude closes'),
-        @('animations', 'Animations', 'Off = still picture, for slow PCs'),
-        @('sound', 'Sound effects', ''),
-        @('voice', 'Voice', '')
-    )
-    Show-Page 'Settings'
-    while ($true) {
-        Out-Raw "$(At 6 1)$E[?25l"
-        for ($i = 0; $i -lt $items.Count; $i++) {
-            $on = $Set[$items[$i][0]]
-            $state = if ($on) { "$($C.green)ON " } else { "$($C.red)OFF" }
-            Out-Raw "  $($C.cyan)$($i + 1)  $state  $($C.text)$($items[$i][1].PadRight(28))$($C.dim)$($items[$i][2])$E[K`r`n"
-        }
-        Out-Raw "  $($C.cyan)5       $($C.text) Sign out of Claude on this stick now$E[K`r`n"
-        Out-Raw "`r`n  $($C.dim)Press a number to switch it, or 0 to go back.$($C.text)$E[K"
-        $key = [Console]::ReadKey($true)
-        $n = "$($key.KeyChar)"
-        if ($n -eq '0' -or $key.Key -eq 'Escape') { return }
-        if ($n -match '^[1-4]$') {
-            $name = $items[[int]$n - 1][0]
-            $Set[$name] = -not $Set[$name]
-            Save-Settings
-            if ($name -eq 'staySignedIn' -and -not $Set.staySignedIn) { Remove-Login }
-            if ($name -eq 'voice') { Say 'Voice on.' }
-            if ($name -eq 'sound') { Play 'launch' }
-        }
-        if ($n -eq '5') { Remove-Login; Out-Raw "$(At 14 1)  $($C.green)Signed out. No Claude login is saved on this stick.$($C.text)$E[K" }
-    }
-}
+. (Join-Path $PSScriptRoot 'gadgets.ps1')
 
 # ---------------------------------------------------------------- main menu
 $Menu = @(
-    @{ key = '1'; name = 'CLAUDE CODE';  info = 'AI in any folder: scan, find, explain'; run = { Start-Claude } },
+    @{ key = '1'; name = 'AI AGENT';     info = 'Find, explain or do things on this PC'; run = { Start-Agent } },
     @{ key = '2'; name = 'BROWSER';      info = 'Firefox with your own profile';         run = { Start-Browser }; stay = $true },
     @{ key = '3'; name = 'VAULT';        info = 'Passwords and API keys';                run = { Start-Vault }; stay = $true },
     @{ key = '4'; name = 'PYTHON';       info = 'Run your scripts';                      run = { Start-Python } },
     @{ key = '5'; name = 'NEW IDEA';     info = 'Save a thought with date and time';     run = { Add-Idea } },
     @{ key = '6'; name = 'SEARCH IDEAS'; info = 'Find an old idea';                      run = { Search-Ideas } },
     @{ key = '7'; name = 'SYSTEM CHECK'; info = 'What works, and what stays on this PC'; run = { Show-Check } },
-    @{ key = '8'; name = 'SETTINGS';     info = 'Login, animations, sound, voice';       run = { Show-Settings } },
+    @{ key = '8'; name = 'SETTINGS';     info = 'Agent, access, look and sound';         run = { Show-Settings } },
+    @{ key = '9'; name = 'THEMES';       info = 'Change the look and the opening';       run = { Show-Themes } },
     @{ key = '0'; name = 'SHUT DOWN';    info = 'Close the menu';                        run = $null }
 )
 
@@ -455,14 +583,14 @@ function Show-Note($title, $text) { $script:Note = @{ title = $title; text = $te
 function Get-ItemLine($i, $selected) {
     $m = $Menu[$i]
     $r = At (11 + $i) 50
-    if ($i -eq $selected) { "$r$($C.bar)$($C.amber)$Arrow $($m.key)  $($C.white)$($m.name.PadRight(15))$($C.cyan)$($m.info.PadRight(45))$($C.black)" }
-    else { "$r$($C.black)  $($C.cyan)$($m.key)  $($C.text)$($m.name.PadRight(15))$($C.dim)$($m.info.PadRight(45))" }
+    if ($i -eq $selected) { "$r$($C.bar)$($C.highlight)$Arrow $($m.key)  $($C.white)$($m.name.PadRight(15))$($C.accent)$($m.info.PadRight(45))$($C.black)" }
+    else { "$r$($C.black)  $($C.accent)$($m.key)  $($C.text)$($m.name.PadRight(15))$($C.dim)$($m.info.PadRight(45))" }
 }
 
 function Get-Gauge($row, $label, $value) {
     if ($null -eq $value) { return "$(At $row 50)$($C.dim)$label $($Shade * 30)  --  " }
     $value = [Math]::Max(0, [Math]::Min(100, [int]$value)); $full = [int]($value * 0.3)
-    $colour = if ($value -ge 90 -and $label -notlike 'POWER*') { $C.amber } else { $C.cyan }
+    $colour = if ($value -ge 90 -and $label -notlike 'POWER*') { $C.highlight } else { $C.accent }
     "$(At $row 50)$($C.dim)$label $colour$($Block * $full)$($C.dim)$($Shade * (30 - $full)) $($C.text)$("$value%".PadLeft(4))"
 }
 
@@ -473,10 +601,10 @@ function Get-Telemetry($tick) {
     [void]$sb.Append((Get-Gauge 25 'USB USED ' $Stats.usb))
     if ($null -ne $Stats.power) { [void]$sb.Append((Get-Gauge 26 'POWER    ' $Stats.power)) }
     if ($script:Note -and [DateTime]::Now -lt $script:Note.until) {
-        [void]$sb.Append("$(At 24 3)$($C.amber)$($script:Note.title.PadRight(44))$(At 25 3)$($C.text)$($script:Note.text.PadRight(46).Substring(0, 46))")
+        [void]$sb.Append("$(At 24 3)$($C.highlight)$($script:Note.title.PadRight(44))$(At 25 3)$($C.text)$($script:Note.text.PadRight(46).Substring(0, 46))")
     } else {
         $script:Note = $null
-        [void]$sb.Append("$(At 24 3)$($C.green)$('CORE ONLINE'.PadRight(44))")
+        [void]$sb.Append("$(At 24 3)$($C.green)$($T.status.PadRight(44))")
         $wave = -join (0..39 | ForEach-Object {
             $v = 1.5 + [Math]::Sin($tick * 0.5 + $_ * 0.45) + 0.8 * [Math]::Sin($tick * 0.83 - $_ * 0.9)
             [char](0x2591, 0x2592, 0x2593, 0x2588)[[int][Math]::Max(0, [Math]::Min(3, $v))]
@@ -487,37 +615,36 @@ function Get-Telemetry($tick) {
 }
 
 function Show-Frame($selected, $reveal) {
-    Out-Raw "$(At 1 3)$($C.dim)MY USB KIT  $($HLine * 3)  RUNNING FROM $Drive\"
-    Show-Decode 9 50 'CARRY MY AI ANYWHERE' $C.amber
+    Out-Raw "$(At 1 3)$($C.dim)$($T.header)  $($HLine * 3)  RUNNING FROM $Drive\"
+    Show-Decode 9 50 $T.tagline $C.highlight
     Out-Raw "$(At 10 50)$($C.dim)$($HLine * 66)$(At 21 50)$($C.dim)$($HLine * 66)$(At 22 50)$($C.dim)THIS PC: $env:COMPUTERNAME"
     for ($i = 0; $i -lt $Menu.Count; $i++) {
         Out-Raw (Get-ItemLine $i $selected)
         if ($reveal -and $Set.animations) { Start-Sleep -Milliseconds 35 }
     }
-    Out-Raw "$(At 28 50)$($C.dim)Press a number, or use the arrow keys and Enter"
+    Out-Raw "$(At 27 50)$($C.accent)$ExtrasHint$(At 28 50)$($C.dim)Press a number or letter, or use the arrow keys and Enter"
 }
 
 function Read-CompactMenu {
     # Plain list for windows too small for the full display.
     Show-Page 'My USB Kit'
-    foreach ($m in $Menu) { Say-Line "$($m.key)  $($m.name.PadRight(14)) $($m.info)" }
+    foreach ($m in $Menu + $Extras) { Say-Line "$($m.key)  $($m.name.PadRight(14)) $($m.info)" }
     Say-Line
     Say-Line 'Make this window bigger to see the full display.' $C.dim
     while ($true) {
-        $pick = Ask 'Choose a number'
+        $pick = Ask 'Choose a number or letter'
         for ($i = 0; $i -lt $Menu.Count; $i++) { if ($Menu[$i].key -eq $pick) { return $i } }
+        for ($i = 0; $i -lt $Extras.Count; $i++) { if ($Extras[$i].key -eq $pick) { return 100 + $i } }
     }
 }
 
-$script:ArtFor = ''
 function Read-Menu($selected, $reveal) {
     if (-not (Test-Window)) { return (Read-CompactMenu) }
-    $size = "$([Console]::WindowWidth)x$([Console]::WindowHeight)"
-    if ($script:ArtFor -ne $size) {
-        $script:Reactor = Read-Art 'reactor.gz'; $script:Title = Read-Art 'title.gz'; $script:ArtFor = $size
-    }
+    $art = Get-ThemeArt
+    $problem = if ($T.problem) { $T.problem } else { $art.problem }
+    if ($problem) { Show-Note 'THIS THEME NEEDS FIXING' $problem }
     if (-not $reveal) { Clear-All }
-    Out-Raw "$E[?25l$($script:Reactor[0])$($script:Title[0])"
+    Out-Raw "$E[?25l$(Get-CoreFrame $art 0)$($art.title.still)"
     Show-Frame $selected $reveal
     Clear-Keys
     $tick = 0
@@ -525,7 +652,7 @@ function Read-Menu($selected, $reveal) {
     while ($true) {
         if ($Set.animations) {
             # 2026 = draw the whole frame at once, where the terminal supports it.
-            $out = "$E[?2026h$($script:Reactor[$tick % 60])$($script:Title[$tick % 60])"
+            $out = "$E[?2026h$(Get-CoreFrame $art $tick)$($art.title.frames[$tick % $art.title.frames.Count])"
             if ($tick % 4 -eq 0) { $out += Get-Telemetry ($tick / 4) }
             Out-Raw "$out$E[?2026l"
         } elseif ($tick % 20 -eq 0) { Out-Raw (Get-Telemetry 0) }
@@ -542,36 +669,118 @@ function Read-Menu($selected, $reveal) {
             for ($i = 0; $i -lt $Menu.Count; $i++) {
                 if ($Menu[$i].key -eq "$($key.KeyChar)") { Out-Raw "$(Get-ItemLine $was -1)$(Get-ItemLine $i $i)"; return $i }
             }
+            for ($i = 0; $i -lt $Extras.Count; $i++) { if ($Extras[$i].key -eq "$($key.KeyChar)") { return 100 + $i } }   # 100 and up = a letter tool
             if ($was -ne $selected) { Out-Raw "$(Get-ItemLine $was $selected)$(Get-ItemLine $selected $selected)"; Play 'move' }
         }
-        if ($size -ne "$([Console]::WindowWidth)x$([Console]::WindowHeight)") { return -1 }
+        if ($art.size -ne "$([Console]::WindowWidth)x$([Console]::WindowHeight)") { return -1 }
         $next += 50
         $wait = $next - $clock.ElapsedMilliseconds
         if ($wait -gt 0) { Start-Sleep -Milliseconds $wait } else { $next = $clock.ElapsedMilliseconds }
     }
 }
 
+function Get-CoreFrame($art, $tick) {
+    # Frames are converted the first time they are shown, so nothing has to wait for it.
+    $i = [int][Math]::Floor($tick / $art.hold) % $art.core.Count
+    if ($Set.transparent -and $art.core[$i].Contains("$E[48;2;0;0;0m")) { $art.core[$i] = Remove-Black $art.core[$i] }
+    $art.core[$i]
+}
+
 function Show-Engage($i) {
     # Short burst between choosing an option and opening it.
     Play 'launch'
     if (-not $Set.animations -or -not (Test-Window)) { return }
-    for ($t = 0; $t -lt 14; $t++) {
-        $flash = if ($t % 2) { "$($C.black)$($C.amber)" } else { "$E[48;2;0;210;255m$E[38;2;0;0;0m" }
+    $art = Get-ThemeArt
+    for ($n = 0; $n -lt 14; $n++) {
+        $flash = if ($n % 2) { "$($C.black)$($C.highlight)" } else { $C.flash }
         $m = $Menu[$i]
-        Out-Raw "$($script:Reactor[($t * 5) % 60])$(At (11 + $i) 50)$flash$Arrow $($m.key)  $($m.name.PadRight(15))$('ACCESS GRANTED'.PadRight(45))$($C.black)"
+        Out-Raw "$(Get-CoreFrame $art ($n * 5))$(At (11 + $i) 50)$flash$Arrow $($m.key)  $($m.name.PadRight(15))$('ACCESS GRANTED'.PadRight(45))$($C.black)"
         Start-Sleep -Milliseconds 28
     }
 }
 
+# ---------------------------------------------------------------- theme picker
+function Show-Themes {
+    $ids = @(Get-ThemeIds)
+    if (-not $ids) { throw "No themes were found in $Themes" }
+    if (-not (Test-Window)) {
+        Show-Page 'Themes'
+        for ($i = 0; $i -lt $ids.Count; $i++) { Say-Line "$($i + 1)  $($ids[$i])" }
+        $n = 0
+        if ([int]::TryParse((Ask 'Which one? (0 = back)'), [ref]$n) -and $n -ge 1 -and $n -le $ids.Count) {
+            $problem = Use-Theme $ids[$n - 1]
+            if ($problem) { Say-Line $problem $C.red; [void](Use-Theme $Set.theme); Wait-Key; return }
+            $Set.theme = $ids[$n - 1]; Save-Settings
+        }
+        return
+    }
+    # Each row shows the theme in its own accent colour.
+    $list = @(foreach ($id in $ids) { try { Read-Theme $id } catch { @{ id = $id; name = $id; about = $_.Exception.Message; author = ''; rgb = @{ accent = @(255, 80, 80) } } } })
+    $at = [Math]::Max(0, [array]::IndexOf($ids, $Set.theme))
+    $rows = 11; $tick = 0; $draw = $true
+    $clock = [Diagnostics.Stopwatch]::StartNew(); $next = 0
+    Clear-Keys
+    while ($true) {
+        if ($draw) {
+            $problem = Use-Theme $ids[$at]
+            if (-not (Test-Window)) { [void](Use-Theme $Set.theme); return }
+            $art = Get-ThemeArt
+            if (-not $problem) { $problem = $art.problem }
+            Clear-All
+            $out = "$E[?25l$(Get-CoreFrame $art 0)$($art.title.still)$(At 1 3)$($C.dim)$($T.header)  $($HLine * 3)  THEMES"
+            $out += "$(At 9 50)$($C.highlight)CHOOSE A LOOK$(At 10 50)$($C.dim)$($HLine * 66)"
+            $first = [Math]::Max(0, [Math]::Min($at - 5, $list.Count - $rows))
+            for ($i = $first; $i -lt [Math]::Min($list.Count, $first + $rows); $i++) {
+                $t2 = $list[$i]
+                $paint = "$E[38;2;$($t2.rgb.accent -join ';')m"
+                $mark = if ($t2.id -eq $Set.theme) { 'IN USE' } else { '' }
+                $back = if ($i -eq $at) { "$($C.bar)$($C.highlight)$Arrow " } else { "$($C.black)  " }
+                $about = "$($t2.about)".PadRight(42).Substring(0, 41) + ' '
+                $out += "$(At (11 + $i - $first) 50)$back$paint$($Block * 2) $($C.white)$("$($t2.name)".PadRight(14).Substring(0, 14)) $($C.text)$about$($C.highlight)$($mark.PadLeft(6))$($C.black)"
+            }
+            $out += "$(At 22 50)$($C.dim)$($HLine * 66)$(At 24 3)$($C.green)$($T.status)"
+            if ($problem) {
+                $problem = $problem.PadRight(66).Substring(0, 66)
+                $out += "$(At 23 50)$($C.red)This theme needs fixing:$(At 24 50)$($C.text)$problem"
+            } else { $out += "$(At 23 50)$($C.dim)Folder: $($C.text)KIT\themes\$($T.id)$(if ($T.author) { "$($C.dim)   by $($C.text)$($T.author)" })" }
+            $out += "$(At 26 50)$($C.dim)Up/Down to look, Enter to use it, P to play its opening, 0 to go back"
+            $out += "$(At 27 50)$($C.dim)Make your own: open KIT\themes\README.md"
+            Out-Raw $out
+            $draw = $false; $tick = 0; $next = $clock.ElapsedMilliseconds
+        }
+        if ($Set.animations) { Out-Raw "$E[?2026h$(Get-CoreFrame $art $tick)$($art.title.frames[$tick % $art.title.frames.Count])$E[?2026l" }
+        $tick++
+        while (-not $draw -and [Console]::KeyAvailable) {
+            $key = [Console]::ReadKey($true)
+            if ($key.Key -eq 'UpArrow') { $at = ($at + $ids.Count - 1) % $ids.Count; $draw = $true; Play 'move' }
+            elseif ($key.Key -eq 'DownArrow') { $at = ($at + 1) % $ids.Count; $draw = $true; Play 'move' }
+            elseif ($key.Key -eq 'P') { Show-Opening; $draw = $true }
+            elseif ($key.Key -eq 'Escape' -or $key.KeyChar -eq '0') { [void](Use-Theme $Set.theme); return }
+            elseif ($key.Key -eq 'Enter' -and -not $problem) {
+                $Set.theme = $ids[$at]; Save-Settings
+                Show-Opening
+                Say $T.hello
+                return
+            }
+        }
+        if ($art.size -ne "$([Console]::WindowWidth)x$([Console]::WindowHeight)") { $draw = $true }
+        $next += 50
+        $wait = $next - $clock.ElapsedMilliseconds
+        if ($wait -gt 0) { Start-Sleep -Milliseconds $wait } else { $next = $clock.ElapsedMilliseconds }
+    }
+}
+
 # ---------------------------------------------------------------- start
+if ($Set.theme -notin @(Get-ThemeIds)) { $Set.theme = 'reactor' }
+[void](Use-Theme $Set.theme)
 $oldOut = [Console]::OutputEncoding
 $oldTitle = $Host.UI.RawUI.WindowTitle
 $exit = 0
 try {
     [Console]::OutputEncoding = $Utf8
     $Host.UI.RawUI.WindowTitle = 'My USB Kit'
-    New-Item -ItemType Directory -Force $ClaudeCfg, $Tmp, $Scripts, (Split-Path $Vault), (Split-Path $IdeaFile) | Out-Null
-    if (-not $Set.staySignedIn) { Remove-Login }    # in case the window was closed last time
+    New-Item -ItemType Directory -Force $Tmp, $Scripts, (Split-Path $Vault), (Split-Path $IdeaFile) | Out-Null
+    if (-not $Set.staySignedIn) { Remove-AllLogins }    # in case the window was closed last time
     $Probe.Runspace.ThreadOptions = 'ReuseThread'
     [void]$Probe.BeginInvoke()
 
@@ -579,27 +788,23 @@ try {
     Out-Raw "$E[?25l"
     $reveal = $false
     if ($Set.animations -and (Test-Window)) {
-        $boot = Read-Art 'boot.gz'
-        Play 'boot'
-        Show-Frames $boot 40
-        $boot = $null
+        Show-Opening
         Clear-All
         $reveal = $true
     }
     $hour = (Get-Date).Hour
     $part = if ($hour -lt 12) { 'Good morning' } elseif ($hour -lt 18) { 'Good afternoon' } else { 'Good evening' }
-    Say "$part. All systems online."
+    Say "$part. $($T.hello) $(Get-StartupLine)"
 
     $selected = 0
     while ($true) {
         $pick = Read-Menu $selected $reveal
         $reveal = $false
         if ($pick -lt 0) { continue }
-        $selected = $pick
-        $item = $Menu[$pick]
+        if ($pick -ge 100) { $item = $Extras[$pick - 100] } else { $selected = $pick; $item = $Menu[$pick] }
         if (-not $item.run) { break }
         $Stats.pause = $true
-        try { Show-Engage $pick; & $item.run }
+        try { if ($pick -ge 100) { Play 'launch' } else { Show-Engage $pick }; & $item.run }
         catch {
             Show-Page 'Something went wrong'
             Say-Line $_.Exception.Message $C.red
@@ -610,16 +815,11 @@ try {
         $Host.UI.RawUI.WindowTitle = 'My USB Kit'
     }
 
-    if (-not $Set.staySignedIn) { Remove-Login }
-    Say 'Shutting down. Goodbye.'
-    if ($Set.animations -and (Test-Window)) {
-        $outro = Read-Art 'outro.gz'
-        Clear-All
-        Play 'outro'
-        Show-Frames $outro 40
-    }
+    if (-not $Set.staySignedIn) { Remove-AllLogins }
+    Say $T.goodbye
+    Show-Closing
     Clear-All
-    Out-Raw "`r`n  $($C.cyan)Goodbye.$($C.text) Close Firefox and KeePassXC, then use Eject in Windows before you remove the stick.`r`n"
+    Out-Raw "`r`n  $($C.accent)Goodbye.$($C.text) Close Firefox and KeePassXC, then use Eject in Windows before you remove the stick.`r`n"
     Start-Sleep -Seconds 3
 }
 catch {
