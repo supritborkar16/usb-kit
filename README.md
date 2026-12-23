@@ -5,7 +5,7 @@
 Plug it into a Windows PC, double-click `Start.bat`, and an animated terminal menu opens. The apps run
 from the stick, so there is nothing to install on the PC.
 
-![Four moments from the startup animation: the star field, the ignition, the core, and the USB KIT title](docs/startup.png)
+![USB Kit starting up: a star field, the core igniting, then the menu](docs/startup.gif)
 
 ## What is in the menu
 
