@@ -62,6 +62,13 @@ You need 64-bit Windows 10 or 11, a stick with 2 GB free, and internet.
 
 To update Claude Code and KeePassXC later, run `KIT\Setup.bat` again.
 
+**More tools on letter keys:** **J** asks Claude a question and speaks the answer, **B** gives a briefing, **D** checks the PC for
+problems, **A** draws ASCII art or adds some from a website, and **L** locks everything down. The [kit guide](KIT/README.md) explains each one.
+
+**Prefer another AI?** Open Settings (**8**), choose Codex, OpenCode or Grok, then "Download or update". There you also set how
+much it may do: look only, ask first, or full access. You can [add your own agent](KIT/agents/README.md) too. Whatever an agent
+reads is sent to the company behind it.
+
 </details>
 
 <details>
@@ -118,7 +125,7 @@ The [kit guide](KIT/README.md) covers what each app leaves behind, what to do if
 | `Start.bat` | Starts the menu from any drive letter |
 | `KIT/Setup.bat`, `KIT/launcher/setup.ps1` | Download and check the apps |
 | `KIT/launcher/menu.ps1` | The menu |
-| `KIT/launcher/art/` | The animations and sounds |
+| `KIT/themes/` | The looks: animations, colours and sounds. [Make your own](KIT/themes/README.md) |
 | `KIT/scripts/` | Python scripts for key 4 |
 
 These folders appear on your stick and are never committed: `KIT/apps` (programs), `KIT/data` (settings, Claude login, vault)
