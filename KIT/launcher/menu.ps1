@@ -52,6 +52,7 @@ $script:Row0 = 0; $script:Col0 = 0
 $Wide = 120; $High = 29
 
 function Out-Raw([string]$s) { [Console]::Write($s) }
+. (Join-Path $PSScriptRoot 'look.ps1')
 function At($r, $col) { "$E[$($script:Row0 + $r);$($script:Col0 + $col)H" }
 function Clear-All { Out-Raw "$($C.black)$($C.text)$E[2J$E[3J$E[H" }
 function Clear-Keys { while ([Console]::KeyAvailable) { [void][Console]::ReadKey($true) } }
@@ -365,22 +366,32 @@ function Say($text) {
 }
 
 # ---------------------------------------------------------------- simple screens
+function Get-PageHead($title) {
+    # The title, the line under it and the Esc hint, ready to print.
+    $w = [Console]::WindowWidth
+    $title = $title.ToUpper(); if ($title.Length -gt $w - 8) { $title = $title.Substring(0, [Math]::Max(1, $w - 8)) }
+    # The hint goes right of the title, or on the line below it when the window is too narrow for both.
+    $at = if ($w - 12 -gt $title.Length + 8) { At 2 ($w - 12) } else { At 3 7 }
+    "$(At 2 3)$($C.black)$($C.dim)$($HLine * 3)$(At 2 7)$($C.accent)$title$(At 4 3)$($C.dim)$($HLine * [Math]::Max(1, [Math]::Min(60, $w - 4)))$at$($C.highlight)Esc$($C.dim) = back$($C.text)"
+}
 function Show-Page($title) {
     Clear-All
     $script:Row0 = 0; $script:Col0 = 0
-    Out-Raw "$E[?25l$(At 2 3)$($C.dim)$($HLine * 3)$(At 4 3)$($C.dim)$($HLine * 60)"
-    Show-Decode 2 7 $title.ToUpper() $C.accent
-    Out-Raw "$(At 6 1)$E[?25h"
+    if ($Set.animations) {
+        Out-Raw "$E[?25l$(Get-PageHead '')"
+        Show-Decode 2 7 $title.ToUpper().Substring(0, [Math]::Min($title.Length, [Math]::Max(1, [Console]::WindowWidth - 8))) $C.accent
+    }
+    Out-Raw "$E[?25l$(Get-PageHead $title)$(At 6 1)$E[?25h"
 }
 function Say-Line($text = '', $colour = $C.text) { Out-Raw "  $colour$text$($C.text)`r`n" }
 function Ask($prompt) {
     Out-Raw "`r`n  $($C.highlight)$prompt`r`n  $($C.accent)> $($C.white)"
-    $answer = $Host.UI.ReadLine()
+    $answer = Read-Text
     Out-Raw $C.text
     "$answer".Trim()
 }
 function Wait-Key {
-    Out-Raw "`r`n  $($C.dim)Press any key to go back to the menu...$($C.text)"
+    Out-Raw "`r`n  $($C.dim)Press any key to go back...$($C.text)"
     Clear-Keys
     [void][Console]::ReadKey($true)
 }
@@ -403,7 +414,7 @@ function Test-App($name) {
 
 function Select-Folder {
     while ($true) {
-        $path = (Ask 'Type, paste or drag a folder here. Press Enter to pick from a window. 0 = back').Trim('"', "'", ' ')
+        $path = (Ask 'Type, paste or drag a folder here. Press Enter to pick from a window. Esc = back').Trim('"', "'", ' ')
         if ($path -eq '0') { return $null }
         if (-not $path) {
             Add-Type -AssemblyName System.Windows.Forms
@@ -464,7 +475,7 @@ function Start-Python {
     Say-Line 'P  Python prompt (type exit() to leave)'
     Say-Line
     Say-Line "Put your own .py files in $Scripts" $C.dim
-    $pick = Ask 'Which one? (0 = back)'
+    $pick = Ask 'Which one? (Esc = back)'
     $n = 0
     $run = @('-B', '-X', 'utf8')      # -B: no cache files left behind
     if ($pick -eq 'p') { $run += '-i', '-c', 'from sys import exit' }   # this Python has no exit() of its own
@@ -478,7 +489,7 @@ function Start-Python {
 
 function Add-Idea {
     Show-Page 'New idea'
-    $idea = (Ask 'What is the idea? (Enter on an empty line = back)') -replace '\s+', ' '
+    $idea = (Ask 'What is the idea? (Esc = back)') -replace '\s+', ' '
     if (-not $idea) { return }
     $text = ''
     if (-not (Test-Path -LiteralPath $IdeaFile)) { $text = "# Ideas`r`n`r`n" }
@@ -625,6 +636,14 @@ function Show-Frame($selected, $reveal) {
     Out-Raw "$(At 27 50)$($C.accent)$ExtrasHint$(At 28 50)$($C.dim)Press a number or letter, or use the arrow keys and Enter"
 }
 
+$script:EscAt = $null
+function Test-SecondEsc {
+    # On the main menu, Esc shuts down only when it is pressed twice within three seconds.
+    $second = $script:EscAt -and ([DateTime]::Now - $script:EscAt).TotalSeconds -lt 3
+    $script:EscAt = [DateTime]::Now
+    $second
+}
+
 function Read-CompactMenu {
     # Plain list for windows too small for the full display.
     Show-Page 'My USB Kit'
@@ -632,7 +651,11 @@ function Read-CompactMenu {
     Say-Line
     Say-Line 'Make this window bigger to see the full display.' $C.dim
     while ($true) {
-        $pick = Ask 'Choose a number or letter'
+        try { $pick = Ask 'Choose a number or letter' }
+        catch [KitBack] {
+            if (Test-SecondEsc) { return $Menu.Count - 1 }      # the last row is SHUT DOWN
+            Say-Line 'Press Esc again to shut down.' $C.highlight; continue
+        }
         for ($i = 0; $i -lt $Menu.Count; $i++) { if ($Menu[$i].key -eq $pick) { return $i } }
         for ($i = 0; $i -lt $Extras.Count; $i++) { if ($Extras[$i].key -eq $pick) { return 100 + $i } }
     }
@@ -664,7 +687,10 @@ function Read-Menu($selected, $reveal) {
                 'UpArrow'   { $selected = ($selected + $Menu.Count - 1) % $Menu.Count }
                 'DownArrow' { $selected = ($selected + 1) % $Menu.Count }
                 'Enter'     { return $selected }
-                'Escape'    { return $Menu.Count - 1 }
+                'Escape'    {
+                    if (Test-SecondEsc) { return $Menu.Count - 1 }
+                    Show-Note 'PRESS ESC AGAIN TO SHUT DOWN' 'Or carry on with any other key.'
+                }
             }
             for ($i = 0; $i -lt $Menu.Count; $i++) {
                 if ($Menu[$i].key -eq "$($key.KeyChar)") { Out-Raw "$(Get-ItemLine $was -1)$(Get-ItemLine $i $i)"; return $i }
@@ -707,7 +733,7 @@ function Show-Themes {
         Show-Page 'Themes'
         for ($i = 0; $i -lt $ids.Count; $i++) { Say-Line "$($i + 1)  $($ids[$i])" }
         $n = 0
-        if ([int]::TryParse((Ask 'Which one? (0 = back)'), [ref]$n) -and $n -ge 1 -and $n -le $ids.Count) {
+        if ([int]::TryParse((Ask 'Which one? (Esc = back)'), [ref]$n) -and $n -ge 1 -and $n -le $ids.Count) {
             $problem = Use-Theme $ids[$n - 1]
             if ($problem) { Say-Line $problem $C.red; [void](Use-Theme $Set.theme); Wait-Key; return }
             $Set.theme = $ids[$n - 1]; Save-Settings
@@ -743,7 +769,7 @@ function Show-Themes {
                 $problem = $problem.PadRight(66).Substring(0, 66)
                 $out += "$(At 23 50)$($C.red)This theme needs fixing:$(At 24 50)$($C.text)$problem"
             } else { $out += "$(At 23 50)$($C.dim)Folder: $($C.text)KIT\themes\$($T.id)$(if ($T.author) { "$($C.dim)   by $($C.text)$($T.author)" })" }
-            $out += "$(At 26 50)$($C.dim)Up/Down to look, Enter to use it, P to play its opening, 0 to go back"
+            $out += "$(At 26 50)$($C.dim)Up/Down to look, Enter to use it, P to play its opening, Esc to go back"
             $out += "$(At 27 50)$($C.dim)Make your own: open KIT\themes\README.md"
             Out-Raw $out
             $draw = $false; $tick = 0; $next = $clock.ElapsedMilliseconds
@@ -805,6 +831,7 @@ try {
         if (-not $item.run) { break }
         $Stats.pause = $true
         try { if ($pick -ge 100) { Play 'launch' } else { Show-Engage $pick }; & $item.run }
+        catch [KitBack] { }      # Esc was pressed at a question
         catch {
             Show-Page 'Something went wrong'
             Say-Line $_.Exception.Message $C.red

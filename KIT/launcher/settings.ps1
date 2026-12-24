@@ -76,7 +76,7 @@ function Show-Settings {
         }
         $hint = if ($script:SettingNote) { "$($C.green)$script:SettingNote" } else { "$($C.dim)$(& $SettingRows[$pick].hint)" }
         $keys = if ($SettingRows[$pick].button) { 'Enter = open' } else { 'Left / Right = change' }
-        $out += "$(At ($row + 1) 3)$hint$E[K$(At ($row + 2) 3)$($C.dim)Up / Down = move     $keys     0 = back$($C.text)$E[K$E[?25h$E[?25l"
+        $out += "$(At ($row + 1) 3)$hint$E[K$(At ($row + 2) 3)$($C.dim)Up / Down = move     $keys     Esc = back$($C.text)$E[K$E[?25h$E[?25l"
         Out-Raw $out
         $key = [Console]::ReadKey($true)
         $script:SettingNote = ''
@@ -89,7 +89,7 @@ function Show-Settings {
         }
         elseif ($step -and (-not $SettingRows[$pick].button -or $key.Key -eq 'Enter')) {
             $note = ''
-            try { & $SettingRows[$pick].act $step } catch { $note = $_.Exception.Message }
+            try { & $SettingRows[$pick].act $step } catch [KitBack] { } catch { $note = $_.Exception.Message }
             if ($note) { $script:SettingNote = "$($C.red)$note" }
             $redraw = [bool]($SettingRows[$pick].button -or $SettingRows[$pick].redraw)
         }

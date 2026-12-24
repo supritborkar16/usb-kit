@@ -181,12 +181,12 @@ function New-Drawing {
             Say-Line
             Say-Line '1  Claude redraws it as simple art. The picture is sent to Anthropic.'
             Say-Line '2  Turn the picture itself into characters. It stays on this PC.'
-            $how = Ask 'Which one? (0 = back)'
+            $how = Ask 'Which one? (Esc = back)'
             if ($how -eq '2') {
                 $art = Get-PictureArt $image
                 if (-not $art.Count) { throw 'That picture came out empty. Try one with more contrast.' }
                 Show-Art 'Is this the one?' $art
-                if ((Ask 'Enter = use it     0 = back') -eq '0') { return }
+                if ((Ask 'Enter = use it     Esc = back') -eq '0') { return }
                 return @{ art = $art; name = ''; colours = @(); author = '' }
             }
             if ($how -ne '1') { return }
@@ -206,7 +206,7 @@ function New-Drawing {
             if (-not $d) { throw 'Claude did not send a drawing this time. Try again, or describe it another way.' }
             if ($d.art.Count -gt 20 -or ($d.art | Measure-Object Length -Maximum).Maximum -gt 40) { $d.art = Get-SmallArt $d.art }
             Show-Art $(if ($d.name) { $d.name } else { 'Is this the one?' }) $d.art
-            $ask = Ask 'Enter = use it     or type a change, such as: bigger ears     0 = back'
+            $ask = Ask 'Enter = use it     or type a change, such as: bigger ears     Esc = back'
             if ($ask -eq '0') { return }
             if (-not $ask) { $d.author = 'Claude'; return $d }
             $ask = "Change the drawing: $ask. Reply in the same form with the whole drawing."

@@ -30,7 +30,7 @@ function Out-Wrapped($text, $colour = $C.text, $indent = '') {
 $JarvisRules = @'
 You are the voice of a USB toolkit, like a calm, dry-witted butler for a hero's workshop. Your answers are read aloud.
 Answer in one to three short sentences unless the user asks for more. Use plain text: no markdown, lists, links or emoji.
-You can search the web. You cannot see this PC's files or do anything on it. For that, tell the user to press 0 and choose option 1.
+You can search the web. You cannot see this PC's files or do anything on it. For that, tell the user to press Esc and choose option 1.
 '@
 
 function Open-Claude($Agent, $Rules) {
@@ -99,7 +99,7 @@ function Start-Jarvis {
     if (-not $a) { Wait-Key; return }
     Say-Line 'Ask anything. The answer is shown, and spoken if Voice is on.'
     Say-Line 'To talk instead of type, press Windows + H (Windows voice typing).'
-    Say-Line 'Questions go to Anthropic. This chat is not saved. Enter on an empty line = back.' $C.dim
+    Say-Line 'Questions go to Anthropic. This chat is not saved. Esc = back.' $C.dim
     $p = $null
     try {
         while ($true) {
@@ -223,7 +223,7 @@ function Show-Diagnosis {
     Say-Line
     Say-Line $sum $(if ($bad) { $C.highlight } else { $C.green })
     Say $sum
-    if ((Ask 'C = have Claude explain this (sends the list above to Anthropic)     Enter = back') -ne 'c') { return }
+    if ((Ask 'C = have Claude explain this (sends the list above to Anthropic)     Esc = back') -ne 'c') { return }
     Say-Line
     $a = Get-JarvisAgent
     if (-not $a) { Wait-Key; return }
@@ -328,11 +328,11 @@ function Add-WebArt {
         Say-Line '3. Come back here and press Enter.'
         Say-Line
         Say-Line 'Any size works for the menu picture: big art is redrawn smaller. Title up to 66 x 6, opening 120 x 29.' $C.dim
-        $pick = Ask 'D = draw     1-3 = open a site     Enter = use what I copied     0 = back'
+        $pick = Ask 'D = draw     1-3 = open a site     Enter = use what I copied     Esc = back'
         if ($pick -eq '0') { return }
         if ($pick -eq 'd') {
             $d = $null
-            try { $d = New-Drawing } catch { Say-Line; Say-Line $_.Exception.Message $C.red; Wait-Key }
+            try { $d = New-Drawing } catch [KitBack] { continue } catch { Say-Line; Say-Line $_.Exception.Message $C.red; Wait-Key }
             if (-not $d) { continue }
             Save-Look $d.art $ArtKinds[0] $d.name $d.author $d.colours 'Drawn for you'
             return
@@ -354,12 +354,12 @@ function Add-WebArt {
         $fits = @($ArtKinds | Where-Object { $_.file -eq 'core' -or ($w -le $_.w -and $h -le $_.h) })
         for ($i = 0; $i -lt $fits.Count; $i++) { Say-Line "$($i + 1)  $($fits[$i].name)$(if ($big -and $fits[$i].file -eq 'core') { ' (redrawn smaller, you see it first)' })" }
         $n = 0
-        if (-not [int]::TryParse((Ask 'Where should it go? (0 = choose another)'), [ref]$n) -or $n -lt 1 -or $n -gt $fits.Count) { continue }
+        if (-not [int]::TryParse((Ask 'Where should it go? (Esc = back)'), [ref]$n) -or $n -lt 1 -or $n -gt $fits.Count) { continue }
         $kind = $fits[$n - 1]
         if ($big -and $kind.file -eq 'core') {
             $lines = Get-SmallArt $lines
             Show-Art 'The smaller version' $lines
-            if ((Ask 'Enter = use it     0 = choose another') -eq '0') { continue }
+            if ((Ask 'Enter = use it     0 = choose another     Esc = back') -eq '0') { continue }
         }
         Save-Look $lines $kind '' $null $null 'Art added from a website'
         return

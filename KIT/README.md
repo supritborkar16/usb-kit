@@ -1,7 +1,8 @@
 # My USB Kit
 
 Plug in the stick, open it, and double-click `Start.bat`. Press a number, or use the arrow keys and Enter.
-Any key skips the startup animation.
+Any key skips the startup animation. **Esc** goes back from any page. On the main screen, press it twice to shut down.
+To leave an AI agent and come back to the menu, type `/exit`. In Claude Code, a line at the bottom reminds you.
 
 | Key | What it does |
 |---|---|

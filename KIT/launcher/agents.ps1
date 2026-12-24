@@ -137,7 +137,7 @@ function Install-Agent($a) {
     }
     Say-Line "This downloads $($a.name) from its maker to the stick ($($a.raw.size)) and checks the file."
     Say-Line "It needs $($a.raw.account)."
-    if ((Ask 'Press Enter to download it, or 0 to go back') -eq '0') { return }
+    if ((Ask 'Press Enter to download it, or Esc to go back') -eq '0') { return }
     & "$PSHOME\powershell.exe" -NoLogo -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'setup.ps1') -Only $a.raw.setup
     Wait-Key
 }
@@ -162,7 +162,8 @@ function Start-Agent {
         Say-Line '  find the blood report I saved on this PC' $C.dim
         Say-Line '  what is taking up the most space here?' $C.dim
         Say-Line
-        Say-Line 'Enter = just open it     F = another folder     0 = back'
+        Say-Line 'Enter = just open it     F = another folder     Esc = back'
+        Say-Line 'To come back to this menu later, type  /exit  in the agent.' $C.highlight
         Say-Line "What it reads is sent to the AI company behind it." $C.dim
         $text = Ask 'What should I do?'
         if ($text -eq '0') { return }
@@ -176,11 +177,11 @@ function Start-Agent {
         Say-Line "First time on this stick. $($a.name) needs $($a.raw.account)." $C.highlight
         Say-Line 'If it asks you to sign in on a PC that is not yours, use the Firefox on this stick,'
         Say-Line "or that PC's browser may stay signed in to your account."
-        Out-Raw "`r`n  $($C.dim)Press any key to start $($a.name)...$($C.text)"
-        Clear-Keys; [void][Console]::ReadKey($true)
+        Out-Raw "`r`n  $($C.dim)Press any key to start $($a.name), or Esc to go back...$($C.text)"
+        Clear-Keys; if ([Console]::ReadKey($true).Key -eq 'Escape') { return }
     }
     Say "Opening $($a.name)."
-    Out-Raw "$E[0m$E[2J$E[H$E[?25h`r`n  Loading $($a.name) from the stick. The first start can take a minute...`r`n"
+    Out-Raw "$E[0m$E[2J$E[H$E[?25h`r`n  Loading $($a.name) from the stick. The first start can take a minute...`r`n`r`n  $($C.highlight)To come back to the menu, type  /exit$E[0m`r`n"
     $words = Get-AgentArgs $a $level $text
     $code = 0
     Push-Location -LiteralPath $folder

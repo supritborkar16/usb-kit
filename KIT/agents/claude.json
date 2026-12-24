@@ -18,9 +18,9 @@
     "CLAUDE_CODE_OAUTH_TOKEN", "CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX"
   ],
   "access": {
-    "look": { "args": ["--permission-mode", "manual", "--disallowedTools=Edit,Write,NotebookEdit,Bash,PowerShell"] },
-    "ask":  { "args": ["--permission-mode", "manual"] },
-    "full": { "args": ["--permission-mode", "bypassPermissions"] }
+    "look": { "args": ["--settings", "{kit}\\launcher\\claude-look.json", "--permission-mode", "manual", "--disallowedTools=Edit,Write,NotebookEdit,Bash,PowerShell"] },
+    "ask":  { "args": ["--settings", "{kit}\\launcher\\claude-bar.json", "--permission-mode", "manual"] },
+    "full": { "args": ["--settings", "{kit}\\launcher\\claude-bar.json", "--permission-mode", "bypassPermissions"] }
   },
   "prompt": ["{prompt}"]
 }
