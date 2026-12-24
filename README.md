@@ -1,9 +1,10 @@
 <h1 align="center">USB Kit</h1>
 
-<p align="center"><b>Your AI, browser, passwords and scripts on one USB stick.</b></p>
+<p align="center"><b>Your AI, your backup and your tools on one USB stick.</b><br>
+Plug it into a Windows PC, open <code>Start.bat</code>, press a key.</p>
 
 <p align="center">
-  <img src="docs/startup.gif" width="100%" alt="USB Kit starting up: a star field, the core igniting, then the menu">
+  <img src="docs/startup.gif" width="100%" alt="USB Kit starting up: a star jump, a glowing core, then the main menu">
 </p>
 
 <p align="center">
@@ -15,24 +16,102 @@
 
 ## See the screens
 
-Click any screen to see it full size.
+**Press a key to jump to it:**
+
+| [`6`](#save-your-pc) | [`5`](#change-how-it-looks) | [`Ctrl + Space`](#find-anything) | [`T`](#open-the-toolbox) | [`T` `Y`](#play-something) | [`1`](#ask-an-ai) | [`0`](#shut-down-in-style) |
+|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
+| Backup | Themes | Search | Toolbox | Games | AI agent | Shut down |
+
+### Save your PC
+
+<img src="docs/backup.gif" width="100%" alt="The Backup page: quick choices, a row for each app with its size and time, and a bar that shows the space on the stick">
+
+Press **6** before a PC is reset. Take the essentials, everything, or just the apps, folders and files you tick. You see the space and
+time first, only changes are copied the next time, and every copy is checked against the original. It needs no AI and no internet.
+
+<details>
+<summary><b>What it saves, and what it leaves out</b></summary>
+<br>
+
+| Saved | Left out |
+|---|---|
+| Your folders, or single files you search for | Windows and installed programs |
+| Data of apps it knows, such as VS Code, Anki and Obsidian notes | Caches, and things you can download again |
+| Settings and browser bookmarks | Passwords, sign-ins and private keys |
+| A list of your apps, to install most of them again (needs internet) | OneDrive files that are only online |
+
+**Try it before you need it.** This is new. It is tested with sample files, not yet with a full reset. Check your backup before you
+erase anything, and save it to the stick or another drive, not to the drive that gets erased.
+
+**There is no password on a PC backup.** Anyone who finds the stick can read it.
+
+</details>
+
+### Change how it looks
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/claude.gif" width="100%" alt="Claude Code screen: choosing a folder, then asking Claude to scan and explain it"><br><b>Ask AI about any folder</b></td>
-    <td width="50%"><img src="docs/python.gif" width="100%" alt="Python screen: running a script that lists the biggest files in a folder"><br><b>Run your own scripts</b></td>
-  </tr>
-  <tr>
-    <td><img src="docs/ideas.gif" width="100%" alt="Ideas screen: saving an idea, then searching for the word usb"><br><b>Save an idea, find it later</b></td>
-    <td><img src="docs/check.gif" width="100%" alt="System check screen: installed apps, and what stays on the PC"><br><b>See what stays on the PC</b></td>
-  </tr>
-  <tr>
-    <td><img src="docs/settings.gif" width="100%" alt="Settings screen: switching animations, sound and voice on and off"><br><b>Turn effects on or off</b></td>
-    <td><img src="docs/shutdown.gif" width="100%" alt="Shutdown animation: the core collapses into a line of light"><br><b>Shut down in style</b></td>
+    <td width="50%"><img src="docs/themes.gif" width="100%" alt="The Themes page going through Reactor, Ink, Astrolabe, Prism and Sigil, then changing the colour"><br><b>Five themes, any colour</b></td>
+    <td width="50%"><img src="docs/ink.gif" width="100%" alt="The Ink theme: white paper with a dragon, a brush circle, mountains and the sea, one after another"><br><b>Ink, with moving pictures</b></td>
   </tr>
 </table>
 
-Keys **2** and **3** open Firefox and the KeePassXC password vault in their own windows.
+<details>
+<summary><b>Everything you can change</b></summary>
+<br>
+
+- **Theme** (**5**): Reactor, Ink, Astrolabe, Prism or Sigil. You see it before you keep it.
+- **Colour**: 12 ready ones, or your own code such as `#8A2BE2`.
+- **Ink's picture**: **C** changes it and **K** keeps it. In a big window, **X** chooses what the boxes show.
+- **Opening, background, sound and voice**: in Settings (**4**).
+- **Your own theme**: [make one from a text file](KIT/themes/README.md).
+
+</details>
+
+### Find anything
+
+<img src="docs/search.gif" width="100%" alt="The search box: typing backup, then sound, then opening the games">
+
+Press **Ctrl + Space** and type what you want, such as "backup" or "turn sound off". The search itself uses no AI.
+
+### Open the Toolbox
+
+<img src="docs/toolbox.gif" width="100%" alt="The Toolbox: a list of tools with letter keys, then the missions page">
+
+Press **T** for 21 more tools.
+
+<details>
+<summary><b>Show some of them</b></summary>
+<br>
+
+| Press | You get |
+|---|---|
+| **T**, **M** | Missions: your to-do list, with dates |
+| **T**, **D** | Task folders: drop files and a note, and let your AI agent do the work later |
+| **T**, **K** | Locker: hide private files behind a password |
+| **T**, **U** | Kit backup: an encrypted copy of the kit's own files |
+| **T**, **L** | Last time: carry on where you stopped |
+| **T**, **Q** | PC check: will the kit work on this PC? |
+| **T**, **X** | Plugins: add small programs, or make your own |
+
+The [kit guide](KIT/README.md) explains each one.
+
+</details>
+
+### Play something
+
+<img src="docs/games.gif" width="100%" alt="Tetris in the Ink theme">
+
+Press **T**, then **Y**: Snake, Tetris, 2048, Minesweeper, and Pong for two. They work offline, and your scores stay on the stick.
+
+### Ask an AI
+
+Press **1** and say it in your own words: "find the blood report I saved on this PC". Use Claude Code, Codex, OpenCode or Grok, and set
+how much it may do: look only, ask first, or full access. **J** answers a question out loud.
+
+### Shut down in style
+
+<img src="docs/shutdown.gif" width="100%" alt="The core collapses when the kit shuts down">
 
 ## Set it up
 
@@ -57,16 +136,15 @@ You need 64-bit Windows 10 or 11, a stick with 2 GB free, and internet.
    each file against its published SHA-256.
 4. For Firefox (optional), Setup opens the PortableApps.com page and shows the folder to install into. You click Download
    yourself, because that site does not allow scripts to do it.
-5. Double-click `Start.bat`. Press **1** to sign in to Claude, which needs an account that includes Claude Code. Press **3** to
+5. Double-click `Start.bat`. Press **1** to sign in to Claude, which needs an account that includes Claude Code. Press **2** to
    create a vault, and save it as `KIT\data\vault\vault.kdbx`.
 
 To update Claude Code and KeePassXC later, run `KIT\Setup.bat` again.
 
-**More tools on letter keys:** **J** asks Claude a question and speaks the answer, **B** gives a briefing, **D** checks the PC for
-problems, **A** draws ASCII art or adds some from a website, and **L** locks everything down. **T** opens the Toolbox:
-your tasks with their dates, and one search across your ideas, tasks and scripts. The [kit guide](KIT/README.md) explains each one.
+**More keys:** **2** opens the KeePassXC password vault, **3** checks what works and what stays on the PC, **B** gives a briefing, **D** looks
+for problems, **A** draws ASCII art, and **L** locks everything down.
 
-**Prefer another AI?** Open Settings (**8**), choose Codex, OpenCode or Grok, then "Download or update". There you also set how
+**Prefer another AI?** Open Settings (**4**), choose Codex, OpenCode or Grok, then "Download or update". There you also set how
 much it may do: look only, ask first, or full access. You can [add your own agent](KIT/agents/README.md) too. Whatever an agent
 reads is sent to the company behind it.
 
@@ -85,7 +163,7 @@ The `.bat` files came from the internet and are not signed. They are short text 
 <summary><b>Add your own scripts</b></summary>
 <br>
 
-Put any `.py` file in `KIT\scripts` and it appears when you press **4**. The kit uses the small "embeddable" Python, which does
+Put any `.py` file in `KIT\scripts` then press **Ctrl + Space** and type its name, or `python`, to run it. The kit uses the small "embeddable" Python, which does
 not include `pip`.
 
 </details>
@@ -93,7 +171,7 @@ not include `pip`.
 ## Stay safe
 
 <p align="center">
-  <img src="docs/safety.svg" width="100%" alt="If you lose the stick, your password vault is locked, but the Claude login and history, saved ideas and Firefox profile are readable by whoever finds it. The PC still remembers that a stick was plugged in, which programs ran, and anything you save there.">
+  <img src="docs/safety.svg" width="100%" alt="If you lose the stick, your password vault is locked, but PC backups, task folders, the Claude login and history, saved ideas and the Firefox profile are readable by whoever finds it. The PC still remembers that a stick was plugged in, which programs ran, and anything you save there.">
 </p>
 
 <details>
@@ -102,14 +180,28 @@ not include `pip`.
 
 Turn off "Stay signed in" in Settings, and do not open the vault there. Malware on that PC could read what you type.
 
+The Trust scan (**T**, then **C**) looks for obvious problems. Green means "nothing obvious found", not "safe".
+The PC check (**T**, then **Q**) is different: it tells you if the kit will work there.
+
+</details>
+
+<details>
+<summary><b>What goes online</b></summary>
+<br>
+
+- **Agents:** what an agent reads goes to the company behind it.
+- **AI memory:** your notes go to an agent's company only after you turn that agent on. It is off for all of them at first.
+- **Weather in the briefing:** the town you type goes to open-meteo.com. It is off until you choose it.
+- **Plugins:** a plugin can do anything you can do on that PC, and that includes sending files. Only turn on ones from people you trust.
+
 </details>
 
 <details>
 <summary><b>Sharing or forking your kit</b></summary>
 <br>
 
-`.gitignore` keeps `KIT/data`, `KIT/ideas` and `KIT/apps` out of Git. Your own files in `KIT/scripts` are *not* ignored, so
-check them before you push.
+`.gitignore` keeps `KIT/data`, `KIT/ideas`, `KIT/projects`, `KIT/tasks`, `KIT/apps`, `KIT/wallpapers`, `PC backups`, your return card and
+restored backups out of Git. Your own files in `KIT/scripts` and `KIT/plugins` are *not* ignored, so check them before you push.
 
 </details>
 
@@ -125,12 +217,16 @@ The [kit guide](KIT/README.md) covers what each app leaves behind, what to do if
 |---|---|
 | `Start.bat` | Starts the menu from any drive letter |
 | `KIT/Setup.bat`, `KIT/launcher/setup.ps1` | Download and check the apps |
-| `KIT/launcher/menu.ps1` | The menu |
+| `KIT/launcher/menu.ps1` | The menu. The other scripts beside it hold the agents, settings, letter keys, Toolbox and voice |
+| `KIT/agents/` | One file for each AI agent. [Add your own](KIT/agents/README.md) |
+| `KIT/plugins/` | Small extra programs. [Make your own](KIT/plugins/README.md) |
+| `KIT/protocols/` | One file for each routine: what to open, and a timer |
 | `KIT/themes/` | The looks: animations, colours and sounds. [Make your own](KIT/themes/README.md) |
-| `KIT/scripts/` | Python scripts for key 4 |
+| `KIT/scripts/` | Your Python scripts, run from the Ctrl + Space search |
 
-These folders appear on your stick and are never committed: `KIT/apps` (programs), `KIT/data` (settings, Claude login, missions, vault)
-and `KIT/ideas`.
+These folders appear on your stick and are never committed: `KIT/apps` (programs), `KIT/data` (settings, agent logins, missions,
+AI memory, vault and locker), `KIT/ideas` (ideas, plans and notes), `KIT/projects`, `KIT/tasks`, `KIT/wallpapers` (your background
+pictures) and `PC backups`.
 
 </details>
 
