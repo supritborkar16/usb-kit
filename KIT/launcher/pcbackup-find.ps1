@@ -36,7 +36,7 @@ function Show-PcbFind($cfg, $all, $base) {
                 $mark = if ($picked[$path]) { '[x]' } elseif ($inside[$path]) { ' + ' } else { '[ ]' }; if ($where.Length -gt $pathWide) { $where = '...' + $where.Substring($where.Length - $pathWide + 3) }
                 $out.Add("$(if ($i -eq $page.at) { "$($C.bar)$($C.highlight)$Arrow " } else { '  ' })$($C.accent)$mark $($C.white)$((Get-Cut "$($h.Name)$(if ($h.Folder) { '\' })" $nameWide).PadRight($nameWide))$($C.text)$((Format-Size $h.Size).PadLeft(9))  $($C.dim)$($where -replace '[\x00-\x1f\x7f-\x9f]', ' ')")
             }
-            $out.Add("$($C.dim)$(if ($hits.Count) { "$($page.at + 1) of $($hits.Count).   [x] = you added it     + = a row that is on saves it already" })")
+            $out.Add("$($C.dim)$(if ($hits.Count) { "$($page.at + 1) of $($hits.Count).   [x] = you added it     + = a ticked row saves it already" })")
             $h = if ($hits.Count) { $hits[$page.at] }; $mine = $h; $now = if ($say) { $say } elseif ($h) { "$($h.Path)$(if ($inside[$h.Path]) { "   Saved with $($inside[$h.Path])." })" } elseif ($text -and -not $busy) { 'No name like that was found.' } else { '' }
             $l = @(Get-Wrapped $now $wide); $paint = if ($say) { $C.highlight } else { $C.text }; $out.Add("$paint$($l[0])"); $out.Add("$paint$(Get-Cut "$($l[1..9] -join ' ')" $wide)")
             $out.Add("$($C.highlight)$(Get-Cut "Up, Down = choose     Enter = add or take off     Esc = $(if ($busy) { 'stop' } else { 'back' })" $wide)")
@@ -57,7 +57,7 @@ function Show-PcbFind($cfg, $all, $base) {
                         if ($picked[$path]) { Remove-PcbPick $cfg $picked[$path]; $picked.Remove($path); $say = "$($h.Name) is off the list again." }
                         else {
                             $why = if ("$path\" -like "$($env:SystemRoot)\*") { 'that is Windows itself' } else { [KitPc]::WhyNot($path) }
-                            if ($why) { $say = "$($h.Name) is not added: $why." } else { Add-PcbPick $cfg $all $path -File:(-not $h.Folder); $picked[$path] = $cfg.folders[-1].id; $say = "$($h.Name) is added to the list, switched on.$(if ($h.Folder) { ' Caches, passwords and sign-ins in it stay out.' })" }
+                            if ($why) { $say = "$($h.Name) is not added: $why." } else { Add-PcbPick $cfg $all $path -File:(-not $h.Folder); $picked[$path] = $cfg.folders[-1].id; $say = "$($h.Name) is added to the list, ticked.$(if ($h.Folder) { ' Caches, passwords and sign-ins in it stay out.' })" }
                         }
                     }
                     default { if ([int]$k.KeyChar -ge 32 -and [int]$k.KeyChar -ne 127 -and $text.Length -lt 200) { $text += $k.KeyChar } }

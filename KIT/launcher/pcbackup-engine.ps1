@@ -234,7 +234,6 @@ public static class KitPc {
         yes = r.Count > 0; if (yes) foreach (KitPcFile f in p.Files) if (f.Root == r && !big.Has(at + f.Rel)) { yes = false; break; }
         r.In[big.No] = yes; return yes;
     }
-    public static bool Holds(KitPcPart big, KitPcPart p, KitPcRoot r) { return big != p && Covers(big, p, r); }      // only asks: does the other row have every file of this folder too
     public static void Cover(KitPcPart[] parts, bool[] on) {      // no file is saved twice. Sets what each part really adds. Without "on" it only adds up.
         for (int i = 0; i < parts.Length; i++) {
             KitPcPart p = parts[i]; long gb = 0, gc = 0, nb = 0, nf = 0, tb = 0; string name = null; bool all = p.Roots.Count > 0;
@@ -440,23 +439,6 @@ public static class KitPc {
     internal static bool Skip(string name) { return Again.Contains(name); }
 }
 
-public class KitPcCounts {
-    // Counts what is in backups from their own lists, on another thread, so no page has to wait. It only reads files.tsv.
-    public volatile bool Done; Dictionary<string, Dictionary<string, long[]>> all = new Dictionary<string, Dictionary<string, long[]>>(StringComparer.OrdinalIgnoreCase);
-    public KitPcCounts(string[] dirs) {
-        Thread t = new Thread(delegate() {
-            foreach (string d in dirs) {
-                Dictionary<string, long[]> m = new Dictionary<string, long[]>(StringComparer.OrdinalIgnoreCase);
-                try { foreach (KitPcItem i in KitPc.Load(System.IO.Path.Combine(d, "files.tsv")).Values) { if (i.Folder) continue; long[] c; if (!m.TryGetValue(i.Root, out c)) m[i.Root] = c = new long[2]; c[0]++; c[1] += i.Size; } } catch (Exception) { }
-                lock (all) all[d] = m;
-            }
-            Done = true;
-        }); t.IsBackground = true; t.Start();
-    }
-    public bool Has(string dir) { lock (all) return all.ContainsKey(dir); }
-    public long[] Of(string dir, string root) { lock (all) { Dictionary<string, long[]> m; long[] c; return all.TryGetValue(dir, out m) && m.TryGetValue(root, out c) ? c : new long[2]; } }
-    public long[] Sum(string dir) { long[] n = new long[2]; lock (all) { Dictionary<string, long[]> m; if (all.TryGetValue(dir, out m)) foreach (long[] c in m.Values) { n[0] += c[0]; n[1] += c[1]; } } return n; }
-}
 public class KitPcNode {
     public KitPcNode Up; public string Name; public long Size; public bool Folder;
     public string Path { get { if (Up == null) return Name; StringBuilder s = new StringBuilder(Name); for (KitPcNode n = Up; n != null; n = n.Up) { if (!n.Name.EndsWith("\\")) s.Insert(0, '\\'); s.Insert(0, n.Name); } return s.ToString(); } }
