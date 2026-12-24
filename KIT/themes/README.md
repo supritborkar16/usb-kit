@@ -1,14 +1,14 @@
 # Make your own theme
 
 A theme is one folder in `KIT\themes`. You only need a text editor.
-Press **9** in the menu to see your themes, try their openings and choose one.
+Press **5** in the menu to see your themes, try their openings and choose one.
 
 ## Five-minute version
 
 1. Copy the `_template` folder and give the copy a new name, for example `my-theme`.
 2. Open `core.txt` in Notepad and draw something.
 3. Open `theme.json` and change the name, words and colours.
-4. Start the kit and press 9. (If the kit was already open, close it and start it again.)
+4. Start the kit and press 5. (If the kit was already open, close it and start it again.)
 
 If something is wrong, the menu says what to fix and uses the original look until then.
 
@@ -20,7 +20,7 @@ Only `theme.json` and one core file are needed. Everything else is optional.
 |---|---|---|---|
 | `theme.json` | Name, words, colours | | The folder is not listed |
 | `core.txt` | The moving picture on the left | 40 wide, 20 high | You are asked to add one |
-| `title.txt` | The big title | 66 wide, 6 high | "USB KIT" |
+| `title.txt` | The big title | 66 wide, 6 high | The name from Settings |
 | `opening.txt` | The opening | 120 wide, 29 high | Your core appears line by line |
 | `opening.wav` `closing.wav` `move.wav` `launch.wav` | Sounds | | The Reactor sounds |
 
@@ -67,6 +67,8 @@ You can leave out anything you do not want to change.
 - `coreMs` and `openingMs` are how long each picture stays, in thousandths of a second.
 - `selected` is the background of the chosen menu line, so keep it dark.
 - `title` fades from left to right, `art` from top to bottom.
+- Left, Right and C on the Themes page repaint any theme in another colour, art included. Drawn art can set `"sparks": true` to
+  leave colours far from its main one alone, like Reactor's orange sparks.
 
 **Just want your own name on a built-in theme?** Copy its folder, add a `title.txt`, and change `theme.json`.
 Its opening uses your title too. Big letters are easy to make with any "ASCII text generator" website.

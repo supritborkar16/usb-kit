@@ -48,37 +48,69 @@ $SettingRows = @(
     @{ label = 'Sign out'; value = { 'All agents' }; hint = { "$((Get-Agent).raw.loginNote)" }; button = $true
        act   = { Remove-AllLogins; $script:SettingNote = 'Signed out. No agent login is saved on this stick.' } }
     'LOOK AND SOUND'
-    @{ label = 'Theme'; value = { $Set.theme }; hint = { 'Colours, art and the opening screen.' }; button = $true; act = { Show-Themes } }
-    @{ label = 'Transparent background'; value = { Format-Switch 'transparent' }; hint = { 'On = your terminal shows through, if it is see-through.' }
-       act   = { Switch-Setting 'transparent'; Set-Background; $script:Loaded = @{} }; redraw = $true }   # reload the art
+    @{ label = 'Look'; value = { Get-LayoutName }; hint = { 'The main menu. Ink is a whole theme: it changes every page.' }; button = $true; act = { Show-Looks } }
+    @{ label = 'Theme'; value = { $T.name }; hint = { 'Colours, art and the opening screen.' }; button = $true; act = { Show-Themes } }
+    @{ label = 'Colour'; value = { Format-Colour (Get-Colour $Set.theme) }; hint = { "For $($T.name). Every theme remembers its own." }
+       open  = {
+           param($row)
+           $page = { "$(Get-PageHead 'Settings')$(Get-SettingsPage $pick)$(Get-CorePreview 0)" }
+           if (Read-ColourPick ($row + 1) 28 $page { param($n) Get-CorePreview $n }) { $script:SettingNote = 'Colour saved.' } }
+       act   = { param($step) Set-Colour $Set.theme (Get-Next (Get-ColourChoices $T) (Get-Colour $Set.theme) $step); Save-Settings; [void](Use-Theme $Set.theme) }; redraw = $true }
+    @{ label = 'Name on the front'; value = { Get-FrontName }; hint = { 'Left / Right: your agent, USB KIT, or your own.' }
+       act   = {
+           param($step)
+           $now = if ($Set.title -in 'agent', 'kit') { $Set.title } else { 'own' }
+           $next = Get-Next @('agent', 'kit', 'own') $now $step
+           if ($next -eq 'own') {
+               Show-Page 'Name on the front'
+               $own = ((Ask 'What should it say? Up to about 8 letters') -replace '[^A-Za-z0-9 .!-]', '').Trim()
+               if (-not $own -or $own -in 'agent', 'kit') { return }
+               $next = $own.Substring(0, [Math]::Min(12, $own.Length))
+           }
+           $Set.title = $next; Save-Settings }; redraw = $true }
+    @{ label = 'Background'; value = { if ($T.whole) { "Comes with $($T.name)" } else { Get-BackName } }; hint = { if ($T.whole) { 'Black, glass and pictures are for the other themes.' } else { 'Black, glass, or your own picture. You see each one before you keep it.' } }; button = $true
+       act   = { if ($T.whole) { $script:SettingNote = "$($T.name) has its own ground. Choose another theme first." } else { Show-Backgrounds } } }
     @{ label = 'Animations'; value = { Format-Switch 'animations' }; hint = { 'Off = still picture, for slow PCs.' }; act = { Switch-Setting 'animations' } }
+    @{ label = 'Core reacts to this PC'; value = { Format-Switch 'live' }; hint = { 'Faster when busy. Amber or red when something needs you.' }; act = { Switch-Setting 'live' } }
     @{ label = 'Sound effects'; value = { Format-Switch 'sound' }; hint = { '' }; act = { Switch-Setting 'sound'; Play 'launch' } }
-    @{ label = 'Voice'; value = { Format-Switch 'voice' }; hint = { '' }; act = { Switch-Setting 'voice'; Say 'Voice on.' } }
+    @{ label = 'Voice'; value = { Format-Switch 'voice' }; hint = { '' }; act = { Switch-Setting 'voice'; Stop-Voice; Say 'Voice on.' } }
+    @{ label = 'Voice style'; value = { $Voices[(Get-VoiceStyle)].name }; hint = { $Voices[(Get-VoiceStyle)].about }
+       act   = { param($step) $Set.voiceStyle = Get-Next $Voices.Keys (Get-VoiceStyle) $step; Save-Settings; Say $Voices[(Get-VoiceStyle)].line } }
+    'SAFETY'
+    @{ label = 'Check PC before vault'; value = { Format-Switch 'vaultScan' }; hint = { 'A quick trust scan before your passwords open.' }; act = { Switch-Setting 'vaultScan' } }
 )
 function Get-Place { if ($Places.Contains($Set.place)) { $Set.place } else { 'pc' } }
 
-function Show-Settings {
-    $pick = 1
+function Get-SettingsPage($pick) {
+    # All the rows and the two lines below them, ready to print. In a low window the list scrolls with you.
+    $lines = @(); $spot = 0
+    for ($i = 0; $i -lt $SettingRows.Count; $i++) {
+        $r = $SettingRows[$i]
+        if ($r -is [string]) { if ($i) { $lines += '' }; $lines += "$($C.dim)$r"; continue }
+        $on = $i -eq $pick; if ($on) { $spot = $lines.Count }
+        $label = "$(if ($on) { "$($C.highlight)$Arrow $($C.white)" } else { "  $($C.text)" })$($r.label.PadRight(25))"
+        $lines += "$label$(if ($on) { $C.white } else { $C.accent })$(& $r.value)"
+    }
+    $room = [Math]::Max(1, [Math]::Min($lines.Count, [Console]::WindowHeight - 7))
+    $first = [Math]::Max(0, [Math]::Min($spot - [int][Math]::Floor($room / 2), $lines.Count - $room)); $row = 5
+    $script:SettingRow = $row + $spot - $first
+    $out = "$E[?25l"
+    for ($i = $first; $i -lt $first + $room; $i++) { $out += "$(At $row 3)$($lines[$i])$E[K"; $row++ }
+    $wide = [Math]::Max(0, [Console]::WindowWidth - 4)
+    $hint = if ($script:SettingNote) { "$($C.green)$script:SettingNote" } else { $h = "$(& $SettingRows[$pick].hint)"; "$($C.dim)$($h.Substring(0, [Math]::Min($h.Length, $wide)))" }
+    $keys = if ($SettingRows[$pick].button) { 'Enter = open' } elseif ($SettingRows[$pick].open) { 'Left/Right = change   Enter = see them all' } else { 'Left/Right = change' }
+    $keys = "Up/Down = move   $keys   Esc = back"
+    "$out$(At $row 3)$E[K$(At ($row + 1) 3)$hint$E[K$(At ($row + 2) 3)$($C.dim)$($keys.Substring(0, [Math]::Min($keys.Length, $wide)))$($C.text)$E[K"
+}
+function Show-Settings($At = 1) {
+    $pick = $At
     $script:SettingNote = ''
     $redraw = $true
     while ($true) {
         if ($redraw) { Show-Page 'Settings'; $redraw = $false }
-        $out = "$E[?25l"
-        $row = 5
-        for ($i = 0; $i -lt $SettingRows.Count; $i++) {
-            $r = $SettingRows[$i]
-            if ($r -is [string]) { $out += "$(At $row 3)$E[K$(At ($row + 1) 3)$($C.dim)$r$E[K"; $row += 2; continue }
-            $on = $i -eq $pick
-            $label = "$(if ($on) { "$($C.highlight)$Arrow $($C.white)" } else { "  $($C.text)" })$($r.label.PadRight(25))"
-            $value = "$(if ($on) { $C.white } else { $C.accent })$(& $r.value)"
-            $out += "$(At $row 3)$label$value$E[K"
-            $row++
-        }
-        $hint = if ($script:SettingNote) { "$($C.green)$script:SettingNote" } else { "$($C.dim)$(& $SettingRows[$pick].hint)" }
-        $keys = if ($SettingRows[$pick].button) { 'Enter = open' } else { 'Left / Right = change' }
-        $out += "$(At ($row + 1) 3)$hint$E[K$(At ($row + 2) 3)$($C.dim)Up / Down = move     $keys     Esc = back$($C.text)$E[K$E[?25h$E[?25l"
-        Out-Raw $out
+        Out-Raw (Get-SettingsPage $pick)
         $key = [Console]::ReadKey($true)
+        if (Test-PaletteKey $key -Slash) { Open-Palette }
         $script:SettingNote = ''
         if ("$($key.KeyChar)" -eq '0' -or $key.Key -eq 'Escape') { return }
         $step = switch ($key.Key) { 'LeftArrow' { -1 } 'RightArrow' { 1 } 'Enter' { 1 } 'Spacebar' { 1 } default { 0 } }
@@ -87,11 +119,13 @@ function Show-Settings {
             do { $pick = ($pick + $move + $SettingRows.Count) % $SettingRows.Count } while ($SettingRows[$pick] -is [string])
             Play 'move'
         }
+        elseif ($SettingRows[$pick].open -and $key.Key -in 'Enter', 'Spacebar') { & $SettingRows[$pick].open $script:SettingRow; $redraw = $true }
         elseif ($step -and (-not $SettingRows[$pick].button -or $key.Key -eq 'Enter')) {
             $note = ''
-            try { & $SettingRows[$pick].act $step } catch [KitBack] { } catch { $note = $_.Exception.Message }
+            try { & $SettingRows[$pick].act $step } catch [KitJump] { throw } catch [KitBack] { $redraw = $true } catch { $note = $_.Exception.Message }
+            if ($script:Leave) { return }
             if ($note) { $script:SettingNote = "$($C.red)$note" }
-            $redraw = [bool]($SettingRows[$pick].button -or $SettingRows[$pick].redraw)
+            $redraw = $redraw -or [bool]($SettingRows[$pick].button -or $SettingRows[$pick].redraw)
         }
     }
 }

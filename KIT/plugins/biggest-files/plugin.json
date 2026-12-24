@@ -1,0 +1,13 @@
+{
+  "name": "Biggest files",
+  "about": "What takes up the space in a folder, by file and by kind",
+  "author": "USB Kit",
+  "version": "1.0",
+  "script": "biggest.py",
+  "does": [
+    "reads the names and sizes of files in a folder you choose",
+    "changes nothing"
+  ],
+  "online": false,
+  "words": "biggest files in a folder|large files|disk space|clean up|full"
+}

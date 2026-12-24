@@ -1,0 +1,37 @@
+Lines for the briefing. Start a line with FACT or TIP. Other lines are ignored. Use plain English letters only.
+
+FACT Venus takes longer to turn once than to go around the Sun.
+FACT The national animal of Scotland is the unicorn.
+FACT An octopus has three hearts and blue blood.
+FACT Light from the Sun takes about eight minutes to reach you.
+FACT The first computer bug anyone taped into a logbook was a real moth, in 1947.
+FACT Bananas are berries, but strawberries are not.
+FACT Sound travels about four times faster in water than in air.
+FACT Sharks were around before trees.
+FACT The Moon moves about 4 centimetres further from Earth every year.
+FACT Your brain is about 2 percent of your weight, but uses about 20 percent of your energy.
+FACT The first website is still online, at info.cern.ch.
+FACT A day on Mars is about 40 minutes longer than a day on Earth.
+FACT Wombats make cube-shaped droppings.
+FACT Oxford University is older than the Aztec Empire.
+FACT Water can boil and freeze at the same time, at just the right pressure and temperature.
+FACT The word robot comes from a Czech play from 1920.
+FACT Lightning is hotter than the surface of the Sun.
+FACT Ada Lovelace published a program for a computer in 1843, about a hundred years before one was built.
+FACT Python is named after Monty Python, not the snake.
+FACT Butterflies taste with their feet.
+FACT There are more ways to shuffle a pack of cards than there are atoms on Earth.
+FACT Neptune was found with maths before anyone knew it was there.
+
+TIP Press T for the Toolbox. It has 14 more tools.
+TIP Windows and H together lets you talk instead of type.
+TIP In the Toolbox, W keeps notes on where you stopped in each project.
+TIP In the Toolbox, I turns a saved idea into a plan with small steps.
+TIP Type fri or +3 as the date of a mission. You do not need the full date.
+TIP Press A, then D, to have Claude draw a new picture for the menu.
+TIP Press 5 to change the whole look of the kit.
+TIP Before you unplug the stick, use Safe eject: T, then E.
+TIP In the Toolbox, F shows what a strange file really is, without opening it.
+TIP Press L when you must leave quickly. It signs out the AI agents and locks the PC.
+TIP Every page goes back with Esc.
+TIP On this page, C lets you choose what the briefing covers.

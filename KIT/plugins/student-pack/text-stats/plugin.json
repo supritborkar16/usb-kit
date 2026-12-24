@@ -1,0 +1,13 @@
+{
+  "name": "PDF and text stats",
+  "about": "Words, pages and reading time of a PDF, Word or text file",
+  "author": "USB Kit",
+  "version": "1.0",
+  "script": "stats.py",
+  "does": [
+    "reads one file you choose",
+    "changes nothing"
+  ],
+  "online": false,
+  "words": "word count|count words|essay|pdf|pages|reading time|statistics|how many words"
+}

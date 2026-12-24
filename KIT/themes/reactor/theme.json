@@ -7,6 +7,7 @@
   "status": "CORE ONLINE",
   "hello": "All systems online.",
   "goodbye": "Shutting down. Goodbye.",
+  "sparks": true,
   "colors": {
     "accent": "#00D2FF",
     "text": "#BEE1F0",

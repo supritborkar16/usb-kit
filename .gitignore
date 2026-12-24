@@ -24,3 +24,20 @@ System Volume Information/
 $RECYCLE.BIN/
 Thumbs.db
 desktop.ini
+
+# Projects you build from an idea, and the return card
+/KIT/projects/
+/IF FOUND - RETURN TO OWNER.txt
+/restored */
+
+# Your own pictures for the background
+/KIT/wallpapers/
+
+# Zip files made when you share a plugin
+/KIT/plugins/_shared/
+
+# Your own task folders
+/KIT/tasks/
+
+# Backups of a PC, made with Backup on the main menu
+/PC backups/

@@ -1,0 +1,13 @@
+{
+  "name": "My plugin",
+  "about": "One line that says what it is for",
+  "author": "Your name",
+  "version": "1.0",
+  "script": "plugin.ps1",
+  "does": [
+    "counts the files in a folder you choose",
+    "changes nothing"
+  ],
+  "online": false,
+  "words": "count files|how many files"
+}

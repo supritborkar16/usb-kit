@@ -1,0 +1,15 @@
+{
+  "name": "File organiser",
+  "about": "Sorts a messy folder. Shows the plan first, and can undo it",
+  "author": "USB Kit",
+  "version": "1.0",
+  "script": "organise.py",
+  "does": [
+    "reads the names and dates of the loose files in a folder you choose",
+    "moves them into new folders there, after you type yes",
+    "never deletes or replaces a file, and keeps a list so you can undo it",
+    "takes away the empty folders it made when you undo"
+  ],
+  "online": false,
+  "words": "organise|organize|tidy|sort files|clean up downloads|messy folder"
+}

@@ -191,8 +191,7 @@ function New-Drawing {
             }
             if ($how -ne '1') { return }
         }
-        $a = Get-JarvisAgent
-        if (-not $a) { Wait-Key; return }
+        $a = Get-JarvisAgent 'Drawing'
         $words = if ($wish) { "Draw this: $wish" } else { 'Draw what this picture shows.' }
         $ask = if ($image) {
             , @(@{ type = 'image'; source = @{ type = 'base64'; media_type = 'image/png'; data = [KitDraw]::Png($image, 768) } }, @{ type = 'text'; text = $words })

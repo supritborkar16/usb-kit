@@ -1,0 +1,14 @@
+{
+  "name": "Image converter",
+  "about": "Changes the type and size of pictures. Keeps the old ones",
+  "author": "USB Kit",
+  "version": "1.0",
+  "script": "convert.ps1",
+  "does": [
+    "reads the picture or folder of pictures you choose",
+    "saves new pictures in a folder called converted, next to them",
+    "leaves the old pictures as they are"
+  ],
+  "online": false,
+  "words": "image|photo|picture|jpg|png|resize|smaller|convert"
+}

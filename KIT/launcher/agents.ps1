@@ -2,6 +2,7 @@
 # Each agent is one file in KIT\agents. Its settings, chats and login stay in KIT\data.
 # Keep this file plain ASCII: PowerShell 5.1 misreads other characters without a BOM.
 
+. (Join-Path $PSScriptRoot 'signin.ps1')
 $AgentDir = Join-Path $Kit 'agents'
 $Persona  = Join-Path $Data 'instructions.md'
 $Mark     = '<!-- Copied from KIT\data\instructions.md. Edit that file, not this one. -->'
@@ -82,16 +83,17 @@ function Invoke-WithAgentEnv($a, $level, [scriptblock]$Action) {
     finally { foreach ($k in $old.Keys) { [Environment]::SetEnvironmentVariable($k, $old[$k]) } }
 }
 
-function Remove-Login($a) {
-    # Signs out of one agent and makes sure its saved login is gone from the stick.
+function Remove-Login($a, $why = $(if ($Set.staySignedIn) { 'asked' } else { 'stay' })) {
+    # Signs out of one agent and makes sure its saved login is gone from the stick. The next sign-in screen says why.
     if (-not @(Get-LoginFiles $a)) { return }
     if ($a.raw.logout -and (Test-Agent $a)) {
         $words = @($a.raw.logout)
         try { Invoke-WithAgentEnv $a 'ask' { & $a.exe $words | Out-Null } } catch { }
     }
     foreach ($f in @(Get-LoginFiles $a)) { Remove-Item -LiteralPath $f -Force }
+    Save-SignOut @($a.id) $why
 }
-function Remove-AllLogins { foreach ($a in @(Get-Agents)) { Remove-Login $a } }
+function Remove-AllLogins($why) { foreach ($a in @(Get-Agents)) { if ($why) { Remove-Login $a $why } else { Remove-Login $a } } }
 
 function Write-AgentFiles($a) {
     # First-run settings, and your instructions in the file name this agent reads.
@@ -142,17 +144,20 @@ function Install-Agent($a) {
     Wait-Key
 }
 
-function Start-Agent {
+function Start-Agent($InFolder, $First) {
+    # With no words after it, this asks what to do. The Workshop gives a folder and the first request.
     $a = Get-Agent
     if (-not (Test-Agent $a)) { Install-Agent $a; if (-not (Test-Agent $a)) { return } }
     $level = Get-Level
     $folder = switch ($Set.place) { 'home' { $env:USERPROFILE } 'choose' { $null } default { "$env:SystemDrive\" } }
+    if ($InFolder) { $folder = $InFolder }
     if (-not $folder) {
         Show-Page $a.name
         $folder = Select-Folder
         if (-not $folder) { return }
     }
     while ($true) {
+        if ($First) { $text = $First -replace '\s+', ' '; Show-Page $a.name; break }
         Show-Page $a.name
         Say-Line "Looking in  $($C.accent)$folder"
         Say-Line "Access      $(if ($level -eq 'full') { $C.highlight } else { $C.accent })$($Access[$level][0])$($C.dim)  $($Access[$level][1])"
@@ -171,27 +176,23 @@ function Start-Agent {
         $other = Select-Folder
         if ($other) { $folder = $other }
     }
+    if ((Get-LoginState $a) -eq 'out') { $a = Request-Agent 'This' }      # what you typed is kept
     Write-AgentFiles $a
-    if ($a.raw.login -and -not @(Get-LoginFiles $a)) {
-        Say-Line
-        Say-Line "First time on this stick. $($a.name) needs $($a.raw.account)." $C.highlight
-        Say-Line 'If it asks you to sign in on a PC that is not yours, use the Firefox on this stick,'
-        Say-Line "or that PC's browser may stay signed in to your account."
-        Out-Raw "`r`n  $($C.dim)Press any key to start $($a.name), or Esc to go back...$($C.text)"
-        Clear-Keys; if ([Console]::ReadKey($true).Key -eq 'Escape') { return }
-    }
     Say "Opening $($a.name)."
-    Out-Raw "$E[0m$E[2J$E[H$E[?25h`r`n  Loading $($a.name) from the stick. The first start can take a minute...`r`n`r`n  $($C.highlight)To come back to the menu, type  /exit$E[0m`r`n"
+    Out-Raw "$(Get-GroundCode -Plain)$E[0m$E[2J$E[H$E[?25h`r`n  Loading $($a.name) from the stick. The first start can take a minute...`r`n`r`n  $(if (-not $script:T.whole) { $C.highlight })To come back to the menu, type  /exit$E[0m`r`n"
+    Start-KitRun $a $folder
     $words = Get-AgentArgs $a $level $text
     $code = 0
     Push-Location -LiteralPath $folder
     try { Invoke-WithAgentEnv $a $level { & $a.exe $words }; $code = $LASTEXITCODE }
     finally {
         Pop-Location
+        Stop-KitRun $a
+        if (Test-Login $a) { Save-SignOut @($a.id) $null }
         if (-not $Set.staySignedIn) { Remove-Login $a }
     }
     if ($code) {
-        Say-Line
+        Out-Raw "$(Get-GroundCode)$($C.black)"; Say-Line
         Say-Line "$($a.name) closed with error code $code. Any message is shown above." $C.red
         Wait-Key
     }

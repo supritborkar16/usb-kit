@@ -1,0 +1,8 @@
+{
+  "name": "Study",
+  "about": "Notes, one website and a 25 minute timer",
+  "open": ["https://www.wikipedia.org"],
+  "notes": "study.md",
+  "minutes": 25,
+  "say": "Study protocol. Twenty five minutes. Good luck."
+}
