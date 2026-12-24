@@ -7,9 +7,10 @@ $Extras = @(
     @{ key = 'B'; name = 'BRIEFING';    info = 'A spoken summary of this PC and kit';   run = { Show-Briefing } },
     @{ key = 'D'; name = 'DIAGNOSE';    info = 'Check this PC for common problems';     run = { Show-Diagnosis } },
     @{ key = 'A'; name = 'ASCII ART';   info = 'Have Claude draw, or add your own art';        run = { Add-WebArt } },
-    @{ key = 'L'; name = 'LOCKDOWN';    info = 'Close kit apps, sign out, lock the PC'; run = { Start-Lockdown } }
+    @{ key = 'L'; name = 'LOCKDOWN';    info = 'Close kit apps, sign out, lock the PC'; run = { Start-Lockdown } },
+    @{ key = 'T'; name = 'TOOLBOX';     info = 'Missions, and one search for all';     run = { Show-Toolbox } }
 )
-$ExtrasHint = ($Extras | ForEach-Object { "$($_.key) $($_.name)" }) -join '    '
+$ExtrasHint = ($Extras | ForEach-Object { "$($_.key) $($_.name)" }) -join '  '
 
 function Out-Wrapped($text, $colour = $C.text, $indent = '') {
     # Prints text from outside the kit: no control codes, and no words cut at the window edge.

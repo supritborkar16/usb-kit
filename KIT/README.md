@@ -20,6 +20,7 @@ To leave an AI agent and come back to the menu, type `/exit`. In Claude Code, a 
 | D | Diagnose: check this PC for common problems. Claude can explain the result |
 | A | ASCII art: have Claude draw something, turn a picture into art, or add art from a website |
 | L | Lockdown: close the kit's apps, clear the clipboard, lock Windows and sign out the AI agents |
+| T | Toolbox: missions, and one search across your ideas, tasks and scripts |
 
 ## First-time setup
 
@@ -43,6 +44,15 @@ Settings (8) has everything about it:
 
 These limits are the agent's own rules, not a lock around it. What an agent reads, including private documents, is sent to the
 company behind it. Only use it on a PC when the owner is OK with that.
+
+## Toolbox
+
+Press T, then a letter.
+
+- **M, Missions:** tasks with dates, such as `fri`, `30 dec` or `+3`. The next two show on the main screen, late ones in red.
+  They are kept in `KIT\data\missions.json`.
+- **S, Search all:** looks in your ideas, your missions and the files in `KIT\scripts`. It shows a file in its folder and never
+  opens it. The search runs on this PC and sends nothing.
 
 ## Letter tools
 
@@ -90,7 +100,7 @@ Close Claude, Firefox and KeePassXC, press 0, then use **Eject** in Windows.
 ## If you lose the stick
 
 - **Vault:** encrypted. It is as safe as your master password.
-- **Not encrypted:** your agent logins (if you stay signed in), their chats, ideas and the Firefox profile.
+- **Not encrypted:** your agent logins (if you stay signed in), their chats, ideas, missions and the Firefox profile.
   Sign out of all devices in the account settings of each agent you used, and change any passwords saved in Firefox.
 - On PCs you do not trust, turn off "Stay signed in" and do not open the vault. Malware there could read what you type.
 - Keep a backup copy of `KIT\data\vault` and `KIT\ideas` somewhere else.

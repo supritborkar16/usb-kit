@@ -53,6 +53,7 @@ $Wide = 120; $High = 29
 
 function Out-Raw([string]$s) { [Console]::Write($s) }
 . (Join-Path $PSScriptRoot 'look.ps1')
+function Get-Size { "$([Console]::WindowWidth)x$([Console]::WindowHeight)" }
 function At($r, $col) { "$E[$($script:Row0 + $r);$($script:Col0 + $col)H" }
 function Clear-All { Out-Raw "$($C.black)$($C.text)$E[2J$E[3J$E[H" }
 function Clear-Keys { while ([Console]::KeyAvailable) { [void][Console]::ReadKey($true) } }
@@ -558,6 +559,7 @@ function Show-Check {
 }
 
 . (Join-Path $PSScriptRoot 'gadgets.ps1')
+. (Join-Path $PSScriptRoot 'tools.ps1')
 
 # ---------------------------------------------------------------- main menu
 $Menu = @(
@@ -633,7 +635,7 @@ function Show-Frame($selected, $reveal) {
         Out-Raw (Get-ItemLine $i $selected)
         if ($reveal -and $Set.animations) { Start-Sleep -Milliseconds 35 }
     }
-    Out-Raw "$(At 27 50)$($C.accent)$ExtrasHint$(At 28 50)$($C.dim)Press a number or letter, or use the arrow keys and Enter"
+    Out-Raw "$(Get-MissionLines)$(At 27 50)$($C.accent)$ExtrasHint$(At 28 50)$($C.dim)Press a number or letter, or use the arrow keys and Enter"
 }
 
 $script:EscAt = $null
@@ -662,6 +664,7 @@ function Read-CompactMenu {
 }
 
 function Read-Menu($selected, $reveal) {
+    Update-Watch
     if (-not (Test-Window)) { return (Read-CompactMenu) }
     $art = Get-ThemeArt
     $problem = if ($T.problem) { $T.problem } else { $art.problem }
