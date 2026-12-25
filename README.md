@@ -4,7 +4,14 @@
 Plug it into a Windows PC, open <code>Start.bat</code>, press a key.</p>
 
 <p align="center">
-  <img src="docs/startup.gif" width="100%" alt="USB Kit starting up: a star jump, a glowing core, then the main menu">
+  <img src="docs/openings.gif" width="100%" alt="Four ways the kit can open: a drop of ink, a film countdown, a metro map that draws itself, and a spinning newspaper">
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-00d2ff?style=flat-square&labelColor=020b12" alt="Windows 10 and 11">
+  <img src="https://img.shields.io/badge/themes-17-ff4d8d?style=flat-square&labelColor=020b12" alt="17 themes">
+  <img src="https://img.shields.io/badge/backup-works%20offline-3cffaa?style=flat-square&labelColor=020b12" alt="Backup works offline">
+  <img src="https://img.shields.io/badge/license-MIT-ffb020?style=flat-square&labelColor=020b12" alt="MIT license">
 </p>
 
 <p align="center">
@@ -14,9 +21,15 @@ Plug it into a Windows PC, open <code>Start.bat</code>, press a key.</p>
   <a href="#stay-safe"><img src="docs/button-safety.svg" height="44" alt="Stay safe"></a>
 </p>
 
+## One key, one tool
+
+<p align="center">
+  <img src="docs/keys.svg" width="100%" alt="1 AI agent, 2 Vault, 3 Check, 4 Settings, 5 Themes, 6 Backup, T Toolbox, 0 Shut down">
+</p>
+
 ## See the screens
 
-**Press a key to jump to it:**
+**Click a key to jump to it:**
 
 | [`6`](#save-your-pc) | [`5`](#change-how-it-looks) | [`Ctrl + Space`](#find-anything) | [`T`](#open-the-toolbox) | [`T` `Y`](#play-something) | [`1`](#ask-an-ai) | [`0`](#shut-down-in-style) |
 |:---:|:---:|:---:|:---:|:---:|:---:|:---:|
@@ -24,7 +37,7 @@ Plug it into a Windows PC, open <code>Start.bat</code>, press a key.</p>
 
 ### Save your PC
 
-<img src="docs/backup.gif" width="100%" alt="The Backup page: quick choices, a row for each app with its size and time, and a bar that shows the space on the stick">
+<img src="docs/backup.gif" width="100%" alt="The Backup page: choosing Essentials, Quickest or Everything, then the plan, then every part being saved with its own progress bar">
 
 Press **6** before a PC is reset. Take the essentials, everything, or just the apps, folders and files you tick. You see the space and
 time first, only changes are copied the next time, and every copy is checked against the original. It needs no AI and no internet.
@@ -49,10 +62,52 @@ erase anything, and save it to the stick or another drive, not to the drive that
 
 ### Change how it looks
 
+<img src="docs/themes.gif" width="100%" alt="All 17 themes, one after another">
+
+**17 themes, any colour.** A theme changes the menu and its opening, and most of them restyle every page. Press **5**, point at one, and you see it at once.
+
+<details>
+<summary><b>See all 17 side by side</b></summary>
+<br>
+
 <table>
   <tr>
-    <td width="50%"><img src="docs/themes.gif" width="100%" alt="The Themes page going through Reactor, Ink, Astrolabe, Prism and Sigil, then changing the colour"><br><b>Five themes, any colour</b></td>
-    <td width="50%"><img src="docs/ink.gif" width="100%" alt="The Ink theme: white paper with a dragon, a brush circle, mountains and the sea, one after another"><br><b>Ink, with moving pictures</b></td>
+    <td align="center" width="33%"><img src="docs/themes/ink.png" width="100%" alt="The Ink theme"><br><b>Ink</b></td>
+    <td align="center" width="33%"><img src="docs/themes/poster.png" width="100%" alt="The Film poster theme"><br><b>Film poster</b></td>
+    <td align="center" width="33%"><img src="docs/themes/metro.png" width="100%" alt="The Metro map theme"><br><b>Metro map</b></td>
+  </tr>
+  <tr>
+    <td align="center" width="33%"><img src="docs/themes/deck.png" width="100%" alt="The Deck theme"><br><b>Deck</b></td>
+    <td align="center" width="33%"><img src="docs/themes/prompt.png" width="100%" alt="The Prompt first theme"><br><b>Prompt first</b></td>
+    <td align="center" width="33%"><img src="docs/themes/tiles.png" width="100%" alt="The Tiles theme"><br><b>Tiles</b></td>
+  </tr>
+  <tr>
+    <td align="center" width="33%"><img src="docs/themes/paper.png" width="100%" alt="The Morning paper theme"><br><b>Morning paper</b></td>
+    <td align="center" width="33%"><img src="docs/themes/talk.png" width="100%" alt="The Conversation theme"><br><b>Conversation</b></td>
+    <td align="center" width="33%"><img src="docs/themes/case.png" width="100%" alt="The Case file theme"><br><b>Case file</b></td>
+  </tr>
+  <tr>
+    <td align="center" width="33%"><img src="docs/themes/orbit.png" width="100%" alt="The Orbit theme"><br><b>Orbit</b></td>
+    <td align="center" width="33%"><img src="docs/themes/pane.png" width="100%" alt="The Preview pane theme"><br><b>Preview pane</b></td>
+    <td align="center" width="33%"><img src="docs/themes/panes.png" width="100%" alt="The Two panes theme"><br><b>Two panes</b></td>
+  </tr>
+  <tr>
+    <td align="center" width="33%"><img src="docs/themes/refined.png" width="100%" alt="The Reactor refined theme"><br><b>Reactor refined</b></td>
+    <td align="center" width="33%"><img src="docs/themes/reactor.png" width="100%" alt="The Reactor theme"><br><b>Reactor</b></td>
+    <td align="center" width="33%"><img src="docs/themes/sigil.png" width="100%" alt="The Sigil theme"><br><b>Sigil</b></td>
+  </tr>
+  <tr>
+    <td align="center" width="33%"><img src="docs/themes/prism.png" width="100%" alt="The Prism theme"><br><b>Prism</b></td>
+    <td align="center" width="33%"><img src="docs/themes/astrolabe.png" width="100%" alt="The Astrolabe theme"><br><b>Astrolabe</b></td>
+  </tr>
+</table>
+
+</details>
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/startup.gif" width="100%" alt="The Reactor opening: a star jump, a glowing core, then the main menu"><br><b>Every theme has its own opening and sound.</b> This is Reactor</td>
+    <td width="50%"><img src="docs/ink.gif" width="100%" alt="The Ink theme: white paper with a dragon, a brush circle, mountains and the sea, one after another"><br><b>Pictures that move.</b> Press <b>C</b> for the next one</td>
   </tr>
 </table>
 
@@ -60,10 +115,13 @@ erase anything, and save it to the stick or another drive, not to the drive that
 <summary><b>Everything you can change</b></summary>
 <br>
 
-- **Theme** (**5**): Reactor, Ink, Astrolabe, Prism or Sigil. You see it before you keep it.
+- **Theme** (**5**): 17 of them, such as Film poster, Metro map, Deck, Morning paper and Conversation. You see it before you keep it.
+- **Theme options** (**O**): the sky of Film poster, the album of Deck, the rain behind Prompt first, and more.
+- **Opening**: each theme has its own. You can also pick purple rain for any of them.
+- **Art library** (**A**): choose which pictures **C** goes through, or add your own.
 - **Colour**: 12 ready ones, or your own code such as `#8A2BE2`.
 - **Ink's picture**: **C** changes it and **K** keeps it. In a big window, **X** chooses what the boxes show.
-- **Opening, background, sound and voice**: in Settings (**4**).
+- **Background, sound and voice**: in Settings (**4**). **Sound set** switches between the new sounds and the classic ones. **Greeting** turns off the "Good morning" and the theme's line at the start, and keeps the voice.
 - **Your own theme**: [make one from a text file](KIT/themes/README.md).
 
 </details>
@@ -142,7 +200,7 @@ You need 64-bit Windows 10 or 11, a stick with 2 GB free, and internet.
 To update Claude Code and KeePassXC later, run `KIT\Setup.bat` again.
 
 **More keys:** **2** opens the KeePassXC password vault, **3** checks what works and what stays on the PC, **B** gives a briefing, **D** looks
-for problems, **A** draws ASCII art, and **L** locks everything down.
+for problems, **A** opens your ASCII art library, and **L** locks everything down.
 
 **Prefer another AI?** Open Settings (**4**), choose Codex, OpenCode or Grok, then "Download or update". There you also set how
 much it may do: look only, ask first, or full access. You can [add your own agent](KIT/agents/README.md) too. Whatever an agent
@@ -200,7 +258,7 @@ The PC check (**T**, then **Q**) is different: it tells you if the kit will work
 <summary><b>Sharing or forking your kit</b></summary>
 <br>
 
-`.gitignore` keeps `KIT/data`, `KIT/ideas`, `KIT/projects`, `KIT/tasks`, `KIT/apps`, `KIT/wallpapers`, `PC backups`, your return card and
+`.gitignore` keeps `KIT/data`, `KIT/ideas`, `KIT/projects`, `KIT/tasks`, `KIT/apps`, `KIT/wallpapers`, `KIT/art`, `PC backups`, your return card and
 restored backups out of Git. Your own files in `KIT/scripts` and `KIT/plugins` are *not* ignored, so check them before you push.
 
 </details>
@@ -221,12 +279,13 @@ The [kit guide](KIT/README.md) covers what each app leaves behind, what to do if
 | `KIT/agents/` | One file for each AI agent. [Add your own](KIT/agents/README.md) |
 | `KIT/plugins/` | Small extra programs. [Make your own](KIT/plugins/README.md) |
 | `KIT/protocols/` | One file for each routine: what to open, and a timer |
+| `KIT/sounds/` | The sounds of the kit, with [their own license](KIT/sounds/LICENSE.md) |
 | `KIT/themes/` | The looks: animations, colours and sounds. [Make your own](KIT/themes/README.md) |
 | `KIT/scripts/` | Your Python scripts, run from the Ctrl + Space search |
 
 These folders appear on your stick and are never committed: `KIT/apps` (programs), `KIT/data` (settings, agent logins, missions,
 AI memory, vault and locker), `KIT/ideas` (ideas, plans and notes), `KIT/projects`, `KIT/tasks`, `KIT/wallpapers` (your background
-pictures) and `PC backups`.
+pictures), `KIT/art` (your ASCII art) and `PC backups`.
 
 </details>
 
@@ -234,7 +293,8 @@ pictures) and `PC backups`.
 <summary><b>License</b></summary>
 <br>
 
-The code, art and sounds here are under the [MIT License](LICENSE). Claude Code, Firefox, KeePassXC and Python are not included
+The code, art and classic sounds here are under the [MIT License](LICENSE). The sounds in `KIT/sounds` were made with the
+[React Bits Sound Lab](https://reactbits.dev/tools/sound-lab) and have [their own license](KIT/sounds/LICENSE.md): fine as part of this kit, not as a sound pack. Claude Code, Firefox, KeePassXC and Python are not included
 and have their own licenses and terms. This is an independent project, not affiliated with or endorsed by their makers.
 
 </details>
