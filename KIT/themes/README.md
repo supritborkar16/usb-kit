@@ -1,5 +1,7 @@
 # Make your own theme
 
+<img src="../../docs/themes.gif" width="100%" alt="All 17 themes, one after another">
+
 A theme is one folder in `KIT\themes`. You only need a text editor.
 Press **5** in the menu to see your themes, try their openings and choose one.
 
@@ -12,6 +14,8 @@ Press **5** in the menu to see your themes, try their openings and choose one.
 
 If something is wrong, the menu says what to fix and uses the original look until then.
 
+Only want another picture? Press **A** in the menu: the art library works with every theme, and you do not need a theme for it.
+
 ## The files
 
 Only `theme.json` and one core file are needed. Everything else is optional.
@@ -22,7 +26,7 @@ Only `theme.json` and one core file are needed. Everything else is optional.
 | `core.txt` | The moving picture on the left | 40 wide, 20 high | You are asked to add one |
 | `title.txt` | The big title | 66 wide, 6 high | The name from Settings |
 | `opening.txt` | The opening | 120 wide, 29 high | Your core appears line by line |
-| `opening.wav` `closing.wav` `move.wav` `launch.wav` | Sounds | | The Reactor sounds |
+| `opening.wav` `closing.wav` `move.wav` `launch.wav` | Sounds | | The sounds of the set chosen in Settings |
 
 **Animation:** write several pictures in one file, with a line of just `===` between them:
 
@@ -63,11 +67,11 @@ You can leave out anything you do not want to change.
 }
 ```
 
-- `hello` and `goodbye` are spoken when Voice is on.
+- `hello` and `goodbye` are spoken when Voice is on. `hello` also needs Greeting to be on in Settings.
 - `coreMs` and `openingMs` are how long each picture stays, in thousandths of a second.
 - `selected` is the background of the chosen menu line, so keep it dark.
 - `title` fades from left to right, `art` from top to bottom.
-- Left, Right and C on the Themes page repaint any theme in another colour, art included. Drawn art can set `"sparks": true` to
+- Colour (C) on the Themes page repaints any theme in another colour, art included. Drawn art can set `"sparks": true` to
   leave colours far from its main one alone, like Reactor's orange sparks.
 
 **Just want your own name on a built-in theme?** Copy its folder, add a `title.txt`, and change `theme.json`.
@@ -81,6 +85,15 @@ hidden terminal commands inside art files.
 
 ## Drawn themes (for people who code)
 
+<table>
+  <tr>
+    <td align="center" width="25%"><img src="../../docs/themes/reactor.png" width="100%" alt="The Reactor theme"><br><b>Reactor</b></td>
+    <td align="center" width="25%"><img src="../../docs/themes/sigil.png" width="100%" alt="The Sigil theme"><br><b>Sigil</b></td>
+    <td align="center" width="25%"><img src="../../docs/themes/prism.png" width="100%" alt="The Prism theme"><br><b>Prism</b></td>
+    <td align="center" width="25%"><img src="../../docs/themes/astrolabe.png" width="100%" alt="The Astrolabe theme"><br><b>Astrolabe</b></td>
+  </tr>
+</table>
+
 Reactor, Sigil, Prism and Astrolabe are drawn by Python and saved as `.gz` files. Their source is in `tools\scenes`.
 
 1. Copy `tools\scenes\sigil.py` to `tools\scenes\my_theme.py`. `core()` returns the colour of one point, and
@@ -90,3 +103,11 @@ Reactor, Sigil, Prism and Astrolabe are drawn by Python and saved as `.gz` files
 
 `python tools\make_art.py my_theme --preview` saves pictures of the result in `tools\preview`.
 If a folder has both a `.txt` and a `.gz` version, the `.txt` one is used.
+
+## Whole themes (for people who code)
+
+Ink, Film poster, Metro map and ten others also change the menu and every page. They are PowerShell, not a folder:
+
+1. Add a row to `$Layouts` in `KIT\launcher\layouts.ps1`: name, words, colours and choices.
+2. Write the function that draws its menu. `layout-more.ps1` and `layout-print.ps1` have examples. It must fit windows from 76 x 20.
+3. Give it an opening: a scene in `opening-scenes.ps1` and a row in `$Openings` in `openings.ps1`. Without one, it opens with a short fade.
