@@ -4,7 +4,10 @@
 # Keep this file plain ASCII: PowerShell 5.1 misreads other characters without a BOM.
 . (Join-Path $PSScriptRoot 'pcbackup-engine.ps1')      # looks, copies, checks
 . (Join-Path $PSScriptRoot 'pcbackup-apps.ps1')        # the table of apps, and what can be saved
+. (Join-Path $PSScriptRoot 'pcbackup-draw.ps1')        # how the main page looks
 . (Join-Path $PSScriptRoot 'pcbackup-page.ps1')        # the main page
+. (Join-Path $PSScriptRoot 'pcbackup-mine.ps1')        # my backups
+. (Join-Path $PSScriptRoot 'pcbackup-run.ps1')         # the page while it copies
 . (Join-Path $PSScriptRoot 'pcbackup-find.ps1')        # finding a file by name
 
 $PcbFile   = Join-Path $Data 'pcbackup.json'      # your choices, for next time
@@ -53,7 +56,7 @@ function Get-PcbDisk($path) {
 }
 function Find-PcbBackups($cfg, $extra) {
     # Every backup on this stick, in the chosen place, and at the top of other drives. Newest first.
-    $where = @(Get-PcbBase $cfg; Join-Path $Top $PcbFolder; $extra; [IO.DriveInfo]::GetDrives() | Where-Object { $_.DriveType -ne 'CDRom' -and $_.IsReady } | ForEach-Object { Join-Path $_.RootDirectory.FullName $PcbFolder }) | Where-Object { $_ } | Select-Object -Unique
+    $where = @(Get-PcbBase $cfg; Join-Path $Top $PcbFolder; $extra; Get-PcbDrives | ForEach-Object { Join-Path $_.root $PcbFolder }) | Where-Object { $_ } | Select-Object -Unique
     @(foreach ($d in $where) { foreach ($f in @($d; Get-ChildItem -LiteralPath $d -Directory -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName })) {
         $j = Join-Path $f 'backup.json'
         if ([IO.File]::Exists($j)) { try { $b = [IO.File]::ReadAllText($j) | ConvertFrom-Json; if ($b.kind -eq 'pc-backup') { @{ dir = $f; info = $b } } } catch { } }
@@ -138,30 +141,6 @@ function Write-PcbInfo($dir, $info) {
     [IO.File]::WriteAllText("$file.new", ($info | ConvertTo-Json -Depth 8), $Utf8)
     if ([IO.File]::Exists($file)) { [IO.File]::Replace("$file.new", $file, [NullString]::Value) } else { [IO.File]::Move("$file.new", $file) }
 }
-function Show-PcbRun($run, $title, $speed) {
-    # The page while files are being copied. Esc stops after the block of the moment.
-    Show-Page $title; $shown = @{}; $size = Get-Size; $clock = [Diagnostics.Stopwatch]::StartNew(); $stop = $false; $ask = $false
-    while (-not $run.Finished) {
-        if ($size -ne (Get-Size)) { $size = Get-Size; Show-Page $title; $shown = @{} }
-        $wide = [Math]::Max(30, [Math]::Min(96, [Console]::WindowWidth - 4)); $share = if ($run.Total) { [Math]::Min(1, $run.Bytes / $run.Total) } elseif ($run.TotalFiles) { $run.Files / $run.TotalFiles } else { 0 }
-        $left = ''; $t = $clock.Elapsed.TotalSeconds
-        if ($speed -and $t -gt 4) {      # what the drive really does, compared with what was expected of it
-            $guess = { param($b, $f) $b / $speed[0] + $f * $speed[1] }; $did = & $guess $run.CopiedBytes $run.Copied
-            $factor = if ($did -gt 2) { [Math]::Max(0.1, $t / $did) } else { 1 }
-            $left = "$(Format-Span ((& $guess ($run.Total - $run.Bytes) ($run.TotalFiles - $run.Files)) * $factor)) left"
-        }
-        $bar = [int]($share * 40); $bad = $run.Notes.Count
-        $lines = @("$($C.white)$(Get-Cut $run.PartNow $wide)", '', "$($C.accent)$($Block * $bar)$($C.dim)$($Shade * (40 - $bar))$($C.white)  $([Math]::Floor($share * 100))%",
-            "$($C.text)$('{0:N0}' -f $run.Files) of $(Format-Many $run.TotalFiles)     $(Format-Size $run.Bytes) of $(Format-Size $run.Total)     $left", '',
-            "$($C.dim)$(Get-Cut $run.Now $wide)", $(if ($bad) { "$($C.highlight)$(Format-Many $bad) with a note so far. The list comes at the end." } else { '' }), '',
-            "$($C.text)You can walk away. Keep the lid open, the charger in and the drive connected.",
-            $(if ($ask) { "$($C.highlight)Stop now? Y = stop. What is done stays, and you can go on later. Any other key = go on" } elseif ($stop) { "$($C.highlight)Stopping..." } else { "$($C.dim)Esc = stop. You can go on later from where it was." }))
-        $new = ''; for ($i = 0; $i -lt $lines.Count; $i++) { if ($shown[$i] -cne $lines[$i]) { $shown[$i] = $lines[$i]; $new += "$(At (6 + $i) 3)$($lines[$i])$E[K" } }
-        if ($new) { Out-Raw "$E[?25l$new$($C.text)" }
-        while ([Console]::KeyAvailable) { $k = [Console]::ReadKey($true); if ($ask) { if ($k.Key -eq 'Y') { $run.Stop = $true; $stop = $true }; $ask = $false } elseif ($k.Key -eq 'Escape' -and -not $stop) { $ask = $true } }
-        Start-Sleep -Milliseconds 120
-    }
-}
 function Get-PcbNotes($notes, $max = 300) {
     # Grouped by reason, for the summary.
     foreach ($g in @($notes | Group-Object { $_.Why } | Sort-Object Count -Descending)) {
@@ -224,16 +203,18 @@ function Invoke-PcBackup($all, $parts, $cfg, $last) {
     if (-not $dir) { $name = "$(Get-TaskName $env:COMPUTERNAME) $([DateTime]::Now.ToString('yyyy-MM-dd HHmm'))"; $dir = Join-Path $base $name; $k = 2; while (Test-Path -LiteralPath $dir) { $dir = Join-Path $base "$name ($k)"; $k++ } }
     $cover = { $scans = [KitPcPart[]]@($parts | ForEach-Object { $_.scan }); [KitPc]::Cover($scans, [bool[]]@($parts | ForEach-Object { $true })) }
     [KitPc]::Plan([KitPcPart[]]@($parts | ForEach-Object { $_.scan }), $dir, $fat); . $cover
+    $say = @{}; foreach ($p in $parts) { $g = Get-PcbGap $p $say; if ($g) { $p.gap = $g } else { $p.Remove('gap') } }      # rows that save nothing, or only a part
     $page = New-ListPage $(if ($last) { 'Update the last backup' } else { 'The plan' }); $open = @(Get-PcbOpenApps @($parts | ForEach-Object { $_.id }))
     while ($true) {
         $free = [KitPc]::Free($base); $need = [long]0; $time = 0; $big = 0; $count = 0
         foreach ($p in $parts) { $need += $p.scan.NeedBytes; $count += $p.scan.NeedFiles; $time += Get-PcbSeconds $p.scan $speed -Need; $big += $p.scan.TooBig }
         $fits = $need + $PcbSpare -le $free
-        $rows = @($parts | ForEach-Object { $s = $_.scan; @{ name = $_.name; text = $(if ($_.id -eq 'apps') { 'a list' } elseif ($s.Inside) { "saved with $($s.Inside)" } elseif (-not $s.NeedFiles) { if ($s.Count) { 'already saved' } else { 'nothing in it' } } else { "$(Format-Many $s.NeedFiles), $(Format-Size $s.NeedBytes), $(Format-Span (Get-PcbSeconds $s $speed -Need))" })
-            more = "$($_.info)$(if ($s.TooBig) { "`n$(Format-Many $s.TooBig) over 4 GB cannot go on this drive (FAT32) and will be listed as not saved." })" } })
+        $rows = @($parts | ForEach-Object { $s = $_.scan; @{ name = $_.name; text = $(if ($_.id -eq 'apps') { 'a list' } elseif ($s.Inside) { "saved with $($s.Inside)" } elseif ($_.gap.all) { if ($_.gap.kind -eq 'empty') { 'nothing in it' } else { "SAVES NOTHING: $($_.gap.short)" } } elseif (-not $s.NeedFiles) { 'already saved' } else { "$(Format-Many $s.NeedFiles), $(Format-Size $s.NeedBytes), $(Format-Span (Get-PcbSeconds $s $speed -Need))" })
+            paint = $(if ($_.gap.all -and $_.gap.kind -ne 'empty') { $C.red }); more = "$(if ($_.gap -and $_.gap.kind -ne 'empty') { "$($_.gap.text)`n" })$($_.info)$(if ($s.TooBig) { "`n$(Format-Many $s.TooBig) over 4 GB cannot go on this drive (FAT32) and will be listed as not saved." })" } })
         $not = @($all | Where-Object { $_.id -notin @($parts | ForEach-Object { $_.id }) -and $_.scan.Count } | ForEach-Object { $_.name })
-        $intro = "To: $dir`n$(Format-Many $count 'new or changed file'). Needs $(Format-Size $need) of the $(Format-Size $free) that is free, $(Format-Span $time). $(if ($fits) { 'It fits.' } else { "TOO BIG: $(Format-Size ($need + $PcbSpare - $free)) short." })`nThere is no password on it: anyone who finds the drive can read this backup.$(if ($not) { "`nNOT in it: $(Get-Cut ($not -join ', ') 220)" })$(if ($last -and (Test-PcbReset $base)) { "`nCAREFUL: Windows is on this drive, so a reset erases this backup too." })$(if ($open) { "`nOpen now: $($open -join ', '). Close first, for a clean copy." })"
-        $key = Read-ListPage $page $rows @($(if ($fits) { 'S = start' } else { 'F = only the parts that fit' }), 'Esc = back, to choose again') 'SF' 3 $intro
+        $warn = Format-PcbGaps (Get-PcbGaps $parts $say)
+        $intro = "To: $dir`n$(if ($warn) { "CAREFUL: $warn. Choose the row to see why.`n" })$(Format-Many $count 'new or changed file'). Needs $(Format-Size $need) of the $(Format-Size $free) that is free, $(Format-Span $time). $(if ($fits) { 'It fits.' } else { "TOO BIG: $(Format-Size ($need + $PcbSpare - $free)) short." })`nThere is no password on it: anyone who finds the drive can read this backup.$(if ($not) { "`nNOT in it: $(Get-Cut ($not -join ', ') 220)" })$(if ($last -and (Test-PcbReset $base)) { "`nCAREFUL: Windows is on this drive, so a reset erases this backup too." })$(if ($open) { "`nOpen now: $($open -join ', '). Close first, for a clean copy." })"
+        $key = Read-PcbPlain $page $rows @($(if ($fits) { 'S', 'start' } else { 'F', 'only the parts that fit' }); 'Esc', 'back, to choose again') 'SF' $intro
         if ($key -eq 'Esc') { return }
         if ($key -eq 'S' -and $fits) { break }
         if ($key -eq 'F' -and -not $fits) {
@@ -258,7 +239,7 @@ function Invoke-PcBackup($all, $parts, $cfg, $last) {
     }
     $scans = [KitPcPart[]]@($parts | Where-Object { $_.roots.Count } | ForEach-Object { $_.scan })
     $run = [KitPc]::Backup($scans, $dir, $fat, 20MB)
-    try { Show-PcbRun $run 'PC backup' $speed } finally { $run.Stop = $true; while (-not $run.Finished) { Start-Sleep -Milliseconds 50 } }
+    try { Show-PcbRun $run 'PC backup' $speed $scans } finally { $run.Stop = $true; while (-not $run.Finished) { Start-Sleep -Milliseconds 50 } }
     $gone = $run.State -eq 'gone' -or -not [IO.Directory]::Exists($dir)
     if ($gone) { Show-Page 'The drive went away'; Out-Wrapped 'The backup drive is not there any more, so the backup is NOT complete. Connect it again and start PC backup again: it goes on from where it was.' $C.red; Wait-Key; return }
     # Things that were looked at but could not even be listed count too, and so does a list of apps that failed.
@@ -275,7 +256,8 @@ function Invoke-PcBackup($all, $parts, $cfg, $last) {
     }
     Show-Page $(if ($run.State -ne 'done') { 'Stopped' } elseif ($short.Count) { 'Finished, not everything fits' } else { 'Backup complete' })
     if ($short.Count) { Out-Wrapped "NOT saved, because there was no room: $($short -join ', '). Use a bigger drive for these." $C.red }
-    if ($run.State -eq 'done') { Out-Wrapped "$(if ($short.Count) { 'The other parts are' } else { 'Everything you chose is' }) saved. Every new copy was read back from the drive and compared with the original." $C.green } else { Out-Wrapped 'NOT complete. Start PC backup again to go on from here.' $C.highlight }
+    if ($run.State -eq 'done') { Out-Wrapped "$(if ($short.Count) { 'The other parts are' } else { 'All that you chose and that is on this PC is' }) saved. Every new copy was read back from the drive and compared with the original." $C.green } else { Out-Wrapped 'NOT complete. Start PC backup again to go on from here.' $C.highlight }
+    $none = @($parts | Where-Object { $_.gap -and $_.gap.kind -ne 'empty' }); if ($none.Count) { Out-Wrapped "NOT in it: $(($none | ForEach-Object { "$($_.name) ($($_.gap.short))" }) -join ', '). My backups (M) shows what is." $C.red }
     Say-Line; Say-Line "Saved now: $(Format-Many $run.Copied), $(Format-Size $run.CopiedBytes)     Already there: $('{0:N0}' -f $run.Old)"
     if ($apps) { Out-Wrapped "Apps: $($apps.list) names, $($apps.winget) for winget. $($apps.note)" }
     Out-Wrapped $dir $C.dim
@@ -302,8 +284,8 @@ function Restore-PcbApps($dir) {
     }
     $ids = @(Get-PcbPackages $file | Sort-Object); $off = @{}; $page = New-ListPage 'Install apps again'
     while ($true) {
-        $rows = @($ids | ForEach-Object { @{ mark = $(if ($off[$_]) { '[ ]' } else { '[x]' }); paint = $C.accent; name = $_; text = '' } })
-        $key = Read-ListPage $page $rows @('Enter = tick', 'S = install the ticked ones', 'N = none, or all', 'O = the full list', 'Esc = back') 'SNO' 2 "This downloads the ticked apps from the internet and installs them. Nothing happens before you say yes."
+        $rows = @($ids | ForEach-Object { @{ mark = $(if ($off[$_]) { '[ off ]' } else { '[ ON  ]' }); paint = $C.accent; name = $_; text = '' } })
+        $key = Read-ListPage $page $rows @('Enter = on or off', 'S = install these', 'N = none, or all', 'O = the full list', 'Esc = back') 'SNO' 2 "This downloads the apps that are ON from the internet and installs them. Nothing happens before you say yes."
         if ($key -eq 'Esc') { return }
         if ($key -eq 'Enter' -and $ids.Count) { $id = $ids[$page.at]; $off[$id] = -not $off[$id]; $page.at++ }
         if ($key -eq 'N') { $all = @($ids | Where-Object { $off[$_] }).Count -eq 0; foreach ($i in $ids) { $off[$i] = $all } }
@@ -378,18 +360,6 @@ function Invoke-PcRestore($dir, $parts) {
     Show-Page 'Restore'; Out-Wrapped $sum $(if ($run.State -eq 'done') { $C.green } else { $C.highlight }); Say-Line
     Out-Wrapped 'Start each app once to see that its data is back. Bookmarks: close the browser before you restore them. Firefox needs one more step, see the end of Summary.txt.' $C.dim; Wait-Key
 }
-function Show-PcRestore($cfg) {
-    $page = New-ListPage 'Choose a backup'; $extra = $null
-    while ($true) {
-        $list = @(Find-PcbBackups $cfg $extra)
-        $rows = @($list | ForEach-Object { $i = $_.info; @{ name = (Get-Cut "$($i.pc), $($i.user)" 34); text = "$("$($i.changed)" -replace 'T', ' ')   $(if ($i.state -ne 'done') { 'NOT COMPLETE' } elseif ($i.bad) { "$($i.bad) not saved" } else { 'complete' })"; paint = $C.text; more = "$($_.dir)`n$(($i.parts | ForEach-Object { $_.name }) -join ', ')" } })
-        $key = Read-ListPage $page $rows @(if ($list.Count) { 'Enter = look inside' }; 'T = it is somewhere else'; 'Esc = back') 'T' 4 $(if ($list.Count) { 'Newest first.' } else { "No backup found. I looked for a folder called `"$PcbFolder`" on every drive." })
-        if ($key -eq 'Esc') { return }
-        $page.shown = $null
-        if ($key -eq 'T') { Show-Page 'Choose a backup'; try { $extra = Select-Folder } catch [KitBack] { }; continue }
-        if ($list.Count) { Show-PcbInside $list[$page.at] }
-    }
-}
 function Show-PcbInside($b) {
     # What is in one backup, and which parts to put back.
     $count = @{}; foreach ($i in [KitPc]::Load((Join-Path $b.dir 'files.tsv')).Values) { if (-not $i.Folder) { if (-not $count[$i.Root]) { $count[$i.Root] = @(0, [long]0) }; $count[$i.Root][0]++; $count[$i.Root][1] += $i.Size } }
@@ -397,8 +367,8 @@ function Show-PcbInside($b) {
     while ($true) {
         $rows = @($parts | ForEach-Object { $n = 0; $s = [long]0; $to = @()
             foreach ($r in $_.roots) { if ($count["$($r.id)"]) { $n += $count["$($r.id)"][0]; $s += $count["$($r.id)"][1]; $to += $(try { Get-PcbTarget $r } catch { $_.Exception.Message }) } }
-            @{ mark = $(if ($off[$_.id]) { '[ ]' } else { '[x]' }); paint = $C.accent; name = (Get-Cut $_.name 40); text = $(if ($n) { "$(Format-Many $n), $(Format-Size $s)" } else { 'nothing in it' }); more = $(if ($to) { "Goes to: $($to -join '; ')" }) } })
-        $key = Read-ListPage $page $rows @('Enter = tick', 'S = go on'; if ($apps) { 'A = apps' }; 'O = open the folder', 'Esc = back') 'SAO' 4 'Nothing is written yet. First every file is compared with what is on this PC, and nothing is replaced without asking.'
+            @{ on = -not $off[$_.id]; name = (Get-Cut $_.name 40); text = $(if ($n) { "$(Format-Many $n), $(Format-Size $s)" } else { 'nothing in it' }); more = $(if ($to) { "Goes to: $($to -join '; ')" }) } })
+        $key = Read-PcbPlain $page $rows @('Enter', 'switch on or off'; 'S', 'go on'; if ($apps) { 'A', 'apps' }; 'O', 'open the folder'; 'Esc', 'back') 'SAO' 'Nothing is written yet. First every file is compared with what is on this PC, and nothing is replaced without asking.'
         if ($key -eq 'Esc') { return }
         try {
             if ($key -eq 'Enter' -and $parts.Count) { $id = $parts[$page.at].id; $off[$id] = -not $off[$id] }
