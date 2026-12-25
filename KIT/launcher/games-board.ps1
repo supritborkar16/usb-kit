@@ -56,12 +56,12 @@ function Start-2048 {
             $result = Move-Tiles $grid $way
             if (-not $result.moved) { continue }
             $grid = $result.grid; $score += $result.gain; Add-Tile $grid; $change = $true; $note = ''
-            if ($result.gain) { Play 'move' }
-            if (-not $won -and $grid -contains 2048) { $won = $true; $note = 'You made 2048! Keep going if you like.'; Play 'launch' }
+            if ($result.gain) { Play 'merge' }
+            if (-not $won -and $grid -contains 2048) { $won = $true; $note = 'You made 2048! Keep going if you like.'; Play 'big' }
             if (Test-Stuck $grid) {
                 $over = $true
                 $new = Save-Score '2048' $score
-                $note = "$(if ($new) { 'NEW BEST!' } else { 'No moves left.' }) Score $score. Enter = again, Esc = back"; Play 'launch'
+                $note = "$(if ($new) { 'NEW BEST!' } else { 'No moves left.' }) Score $score. Enter = again, Esc = back"; Play $(if ($new) { 'best' } else { 'lost' })
             }
         }
         if ($g.fresh) { $change = $true }
@@ -157,12 +157,12 @@ function Start-Mines {
         if ($restart) { continue }
         if ($state -eq 'play') {
             if ($f.placed -and -not $g.paused) { $clock.Start() } else { $clock.Stop() }
-            if ($f.dead -ge 0) { $state = 'lost'; $clock.Stop(); $note = 'BOOM! Enter = again, Esc = back'; $change = $true; Play 'launch' }
+            if ($f.dead -ge 0) { $state = 'lost'; $clock.Stop(); $note = 'BOOM! Enter = again, Esc = back'; $change = $true; Play 'boom' }
             elseif (-not $f.left) {
                 $state = 'won'; $clock.Stop(); $seconds = [Math]::Max(1, [int][Math]::Floor($clock.Elapsed.TotalSeconds))
                 $new = Save-Score "mines$level" $seconds -Low
                 if ($new) { $best = $seconds }
-                $note = "$(if ($new) { 'NEW BEST TIME!' } else { 'You won.' }) $seconds s. Enter = again, Esc = back"; $change = $true; Play 'launch'
+                $note = "$(if ($new) { 'NEW BEST TIME!' } else { 'You won.' }) $seconds s. Enter = again, Esc = back"; $change = $true; Play $(if ($new) { 'best' } else { 'won' })
             }
         }
         $span = 2 * $f.wide; $left = [int][Math]::Floor((80 - $span - 3) / 2) + 1; $top = [int][Math]::Floor((20 - $f.tall) / 2) + 3

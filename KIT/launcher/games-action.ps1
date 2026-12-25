@@ -51,10 +51,10 @@ function Start-Snake {
         if ($clock.ElapsedMilliseconds -ge $next) {
             $next += $step; if ($next -lt $clock.ElapsedMilliseconds) { $next = $clock.ElapsedMilliseconds + $step }
             $before = $s.score; $moved = Step-Snake $s; $ate = $s.score -ne $before
-            if ($ate) { Play 'move' }
+            if ($ate) { Play 'score' }
             if ($s.over) {
                 $new = Save-Score 'snake' $s.score
-                $note = "$(if ($new) { 'NEW BEST!' } else { 'Game over.' }) Score $($s.score). Enter = again, Esc = back"; Play 'launch'
+                $note = "$(if ($new) { 'NEW BEST!' } else { 'Game over.' }) Score $($s.score). Enter = again, Esc = back"; Play $(if ($new) { 'best' } else { 'lost' })
             }
         }
         $body = "$($C.green)$($Block * 2)"; $head = "$($C.white)$($Block * 2)"
@@ -151,12 +151,12 @@ function Start-Tetris {
             else {
                 Add-Piece $well $piece
                 $gone = Remove-FullLines $well
-                if ($gone) { $score += (0, 100, 300, 500, 800)[$gone] * $level; $lines += $gone; Play 'move' }
+                if ($gone) { $score += (0, 100, 300, 500, 800)[$gone] * $level; $lines += $gone; Play 'score' }
                 $piece = New-Piece $after; $after = Get-Random -Maximum 7
                 if (-not (Test-Fit $well $piece.cells $piece.x $piece.y)) {
                     $over = $true
                     $new = Save-Score 'tetris' $score
-                    $note = "$(if ($new) { 'NEW BEST!' } else { 'Game over.' }) Score $score. Enter = again, Esc = back"; Play 'launch'
+                    $note = "$(if ($new) { 'NEW BEST!' } else { 'Game over.' }) Score $score. Enter = again, Esc = back"; Play $(if ($new) { 'best' } else { 'lost' })
                 }
             }
         }
@@ -274,9 +274,9 @@ function Start-Pong {
             $pads = @($s.pad); $s.pad = @([Math]::Round($pads[0]), [Math]::Round($pads[1]))      # hits match what is on screen
             $hit = Step-Ball $s $dt; $s.pad = $pads
             if ($s.rally -gt $longest) { $longest = $s.rally }
-            if ($hit -eq 'hit') { Play 'move' }
+            if ($hit -eq 'hit') { Play 'hit' }
             if ($hit -eq 'left' -or $hit -eq 'right') {
-                $who = [int]($hit -eq 'right'); $points[$who]++; Play 'launch'
+                $who = [int]($hit -eq 'right'); $points[$who]++; Play 'point'
                 [void](Save-Score 'pong' $longest)
                 New-Ball $s $(if ($who) { -1 } else { 1 })
                 $state = if ($points[$who] -ge 7) { 'over' } else { 'serve' }

@@ -45,15 +45,15 @@ function Show-Toolbox {
             if ($roomy) {
                 for ($g = 0; $g -lt $groups.Count; $g++) { Out-Raw "$(At 6 (3 + $g * 38))$(Get-Tone $ToolColours[$groups[$g]])$($groups[$g])$(At 7 (3 + $g * 38))$($HLine * 34)" }
                 Out-Raw "$(At 27 3)$($C.dim)Press a letter, or use the arrow keys and Enter"
-            } else { foreach ($t in $Tools) { Say-Line "$($t.key)  $($t.name.PadRight(16)) $($t.info)" } }
+            } else { foreach ($tool in $Tools) { Say-Line "$($tool.key)  $($tool.name.PadRight(16)) $($tool.info)" } }
         }
         if ($roomy) {
             $out = "$E[?25l"; $gap = if (@($Tools | Group-Object { $_.group } | Where-Object { $_.Count -gt 6 }).Count) { 2 } else { 3 }      # closer together when a column holds more than six
             for ($i = 0; $i -lt $Tools.Count; $i++) {
-                $t = $Tools[$i]; $g = [array]::IndexOf($groups, $t.group)
-                $r = 9 + $gap * (@($Tools[0..$i] | Where-Object { $_.group -eq $t.group }).Count - 1); $q = 3 + $g * 38
+                $tool = $Tools[$i]; $g = [array]::IndexOf($groups, $tool.group)
+                $r = 9 + $gap * (@($Tools[0..$i] | Where-Object { $_.group -eq $tool.group }).Count - 1); $q = 3 + $g * 38
                 $on = $i -eq $at; $back = if ($on) { $C.bar } else { $C.black }
-                $out += "$(At $r $q)$back$(Get-Tone $ToolColours[$t.group])$(if ($on) { $Arrow } else { ' ' }) $($t.key)  $($C.white)$($t.name.PadRight(30))$(At ($r + 1) $q)$back     $(if ($on) { $C.text } else { $C.dim })$($t.info.PadRight(30))$($C.black)"
+                $out += "$(At $r $q)$back$(Get-Tone $ToolColours[$tool.group])$(if ($on) { $Arrow } else { ' ' }) $($tool.key)  $($C.white)$($tool.name.PadRight(30))$(At ($r + 1) $q)$back     $(if ($on) { $C.text } else { $C.dim })$($tool.info.PadRight(30))$($C.black)"
             }
             Out-Raw $out
         }
@@ -400,7 +400,7 @@ function Get-TimerText {
     $left = $script:Timer.end - [DateTime]::Now
     if ($left.TotalSeconds -gt 0) { return "$($script:Timer.name.ToUpper()) $([int][Math]::Floor($left.TotalMinutes)):$($left.Seconds.ToString('00'))" }
     $name = $script:Timer.name; $script:Timer = $null
-    Play 'launch'; Say "$name is over. Time is up."; Show-Note 'TIME IS UP' "$name is over."
+    Play 'time'; Say "$name is over. Time is up."; Show-Note 'TIME IS UP' "$name is over."
     ''
 }
 function Show-Protocols {
