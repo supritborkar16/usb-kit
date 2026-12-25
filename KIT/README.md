@@ -1,5 +1,11 @@
 # My USB Kit
 
+<p align="center">
+  <img src="../docs/keys.svg" width="100%" alt="1 AI agent, 2 Vault, 3 Check, 4 Settings, 5 Themes, 6 Backup, T Toolbox, 0 Shut down">
+</p>
+
+**Jump to:** [Search](#find-anything-ctrl--space) · [Looks](#make-it-look-like-yours) · [Setup](#first-time-setup) · [PC backup](#pc-backup) · [AI agent](#the-ai-agent) · [Toolbox](#toolbox) · [Letter tools](#letter-tools) · [What stays on the PC](#what-stays-on-the-pc) · [Lost stick](#if-you-lose-the-stick) · [Problems](#if-something-does-not-work)
+
 Plug in the stick, open it, and double-click `Start.bat`. Press a number, or use the arrow keys and Enter.
 Any key skips the startup animation. **Esc** goes back from any page. On the main screen, press it twice to shut down.
 **Ctrl + Space** opens a search box for everything in the kit.
@@ -9,14 +15,15 @@ Any key skips the startup animation. **Esc** goes back from any page. On the mai
 | 1 | AI agent: say what you want in your own words, such as "find the blood report I saved on this PC" |
 | 2 | KeePassXC vault |
 | 3 | System check: what is installed, and what stays on the PC |
-| 4 | Settings: the agent and its access, menu look, theme, colour, background, name on the front, animations, sound, voice, and the check before the vault |
-| 5 | Themes: change the picture, colours and opening, or add your own (`KIT\themes\README.md`) |
+| 4 | Settings: the agent and its access, theme, theme options, colour, customization, background, name on the front, animations, sound, the sound set (new or classic), voice, the greeting when it opens, and the check before the vault |
+| 5 | Themes: 17 to choose from, each with its own options, or add your own (`KIT\themes\README.md`) |
 | 6 | Backup: save this PC's files, app data and app list before a reset |
 | 0 | Shut down |
 | J | Jarvis: ask a question, and Claude's answer is shown and spoken |
 | B | Briefing: a spoken summary of what you choose, from 23 things such as battery, missions, weather or news topics |
 | D | Diagnose: check this PC for common problems. Claude can explain the result |
-| A | ASCII art: have Claude draw something, turn a picture into art, or add art from a website |
+| A | Customization: your ASCII art library, and which pictures C shows. N adds art: drawn by Claude, from a picture, or from a website |
+| C | Another picture on the main menu. K keeps it |
 | L | Lockdown: close the kit's apps, clear the clipboard, lock Windows and sign out the AI agents |
 | T | Toolbox: 21 more tools, listed below |
 
@@ -27,9 +34,11 @@ like a low battery or a full stick.
 
 ## Find anything: Ctrl + Space
 
+<img src="../docs/search.gif" width="100%" alt="Typing in the search box">
+
 Press **Ctrl + Space**, or **/** on a page where you are not typing. Type what you want, then press Enter.
 
-- It finds tools, settings, looks, themes, colours, backgrounds, agents, projects, missions, ideas, scripts, plugins and files on the stick.
+- It finds tools, settings, themes, colours, backgrounds, agents, projects, missions, ideas, scripts, plugins and files on the stick.
   Small typing mistakes are fine.
 - It also understands short sentences: "turn sound off", "remind me to finish the essay by friday", "how much space is left".
 - Documents open. Any other file is only shown in its folder.
@@ -40,9 +49,30 @@ Press **Ctrl + Space**, or **/** on a page where you are not typing. Type what y
 
 All of this is in Settings (4). You see each choice before you keep it.
 
-- **Theme:** Reactor, Ink, Astrolabe, Prism or Sigil, also on the main menu under 5. Ink is white paper on every page, and its menu fills
-  the window. There, **C** changes the picture, **K** keeps it, and **X** changes the boxes in a big window. Small windows get a plain list.
-- **Opening:** automatic, purple rain, or the theme's own.
+- **Theme** (5 on the main menu): point at one and the whole page shows it at once. Enter keeps it, Esc puts the old one back.
+  Reactor, Astrolabe, Prism and Sigil share one menu, each with its own core. The others change the menu and every page.
+- **Theme options:** press **O** on the main menu, or **Tab** on the Themes page. **C** on the main menu changes the first one straight away
+  (**Tab** in Prompt first and Conversation, because there you type).
+- **Opening:** every theme has its own, with its own sound: a drop of ink, a film countdown, a spinning newspaper. It is one of the theme options, where you can also pick purple rain. **P** on the Themes page plays it.
+
+| | Theme | What it is | What you can choose |
+|---|---|---|---|
+| <img src="../docs/themes/ink.png" width="220" alt=""> | **Ink** | White paper, black ink, one red accent | The moving picture (C, K keeps it) and the two boxes (X) |
+| <img src="../docs/themes/refined.png" width="220" alt=""> | **Reactor refined** | The core with more air | What stands at the top, and what you read under the core |
+| <img src="../docs/themes/poster.png" width="220" alt=""> | **Film poster** | Sunrise, sunset or a moon | Follow the clock, or one sky |
+| <img src="../docs/themes/metro.png" width="220" alt=""> | **Metro map** | Tools as stops on three lines | |
+| <img src="../docs/themes/prompt.png" width="220" alt=""> | **Prompt first** | You just type to your agent | Purple rain, a gradient (four), or nothing behind it |
+| <img src="../docs/themes/tiles.png" width="220" alt=""> | **Tiles** | Twelve tiles, your tasks and this PC | |
+| <img src="../docs/themes/case.png" width="220" alt=""> | **Case file** | Cold and serious, with one red mark | |
+| <img src="../docs/themes/paper.png" width="220" alt=""> | **Morning paper** | Your day as a front page | The headline: tasks, the time or your agent |
+| <img src="../docs/themes/talk.png" width="220" alt=""> | **Conversation** | Every tool is a reply you can pick | The colours of six themes |
+| <img src="../docs/themes/deck.png" width="220" alt=""> | **Deck** | A record that turns | The album, also your own pictures from `KIT\wallpapers`, and where the cover is |
+| <img src="../docs/themes/orbit.png" width="220" alt=""> | **Orbit** | One thing in the middle | |
+| <img src="../docs/themes/pane.png" width="220" alt=""> | **Preview pane** | What is inside, before you open it | |
+| <img src="../docs/themes/panes.png" width="220" alt=""> | **Two panes** | The classic blue file manager | Ideas, tasks or the last things you did |
+
+Every theme also has its own colour.
+
 - **Colour:** press Enter to see 12 ready colours, or choose "+ Your own colour" and type a code like `#8A2BE2`. Every theme remembers its
   own colour. The same list opens with C on the Themes and Background pages.
 - **Background:** black, glass or a picture. A **block picture** is drawn by the kit in coloured blocks and works in every window.
@@ -60,6 +90,8 @@ All of this is in Settings (4). You see each choice before you keep it.
 `Setup.bat` also updates Claude Code and KeePassXC. Python's version is set at the top of `launcher\setup.ps1`.
 
 ## PC backup
+
+<img src="../docs/backup.gif" width="100%" alt="Choosing what to save, the plan, and the backup running">
 
 Press 6 before a PC is reset. It works without AI and without internet.
 
@@ -95,6 +127,8 @@ These limits are the agent's own rules, not a lock around it. What an agent read
 company behind it. Only use it on a PC when the owner is OK with that.
 
 ## Toolbox
+
+<img src="../docs/toolbox.gif" width="100%" alt="The Toolbox and the missions page">
 
 Press T, then a letter.
 
@@ -170,13 +204,17 @@ A protocol is a small file in `KIT\protocols`. It can open websites, folders and
   open-meteo.com) and Your topics (T sets them; they need your Claude login and are sent to Anthropic).
   You can add your own facts to `KIT\launcher\facts.txt`.
 - **Diagnose** only reads. Nothing is sent anywhere unless you press C, which sends the list on the screen to Anthropic.
-- **ASCII art, drawn for you:** press D and describe it, give a picture, or both. Claude draws it and picks colours, and you can ask
+- **ASCII art library:** press A. Space puts a picture in or takes it out of C, up to 5 at a time. Enter shows it on the main menu.
+  N adds new art, and Delete removes your own. Art always takes the colours of your theme, and big art is made to fit.
+- **ASCII art, drawn for you:** press A, N, then D and describe it, give a picture, or both. Claude draws it, and you can ask
   for changes. This needs your Claude login, and the picture is sent to Anthropic. Turning a picture straight into characters needs
   no login and stays on this PC.
-- **ASCII art from a website:** open a site from the list, copy a picture, come back and press Enter. Art that is too big for the menu
-  is redrawn smaller. It becomes a new look under Themes (5),
-  in a folder called `KIT\themes\art-<name>`. Keep the artist's initials in the picture. Art from websites still belongs to
-  the artist, so those folders are left out of Git. Ask the artist before you share one.
+- **ASCII art from a website:** press A, then N. Open a site from the list, copy a picture, come back and press Enter.
+  It is saved as a text file in `KIT\art`, and you can put your own `.txt` files there too. An opening or a big title becomes a theme
+  in `KIT\themes\art-<name>` instead. Keep the artist's initials in the picture. Art from websites still belongs to
+  the artist, so both folders are left out of Git. Ask the artist before you share one.
+- **Art you saved before the library:** it used to be a whole theme. The kit moves it to the library the next time it starts, and keeps
+  the old theme folder in `KIT\art\_old-themes`.
 - **Lockdown** waits three seconds, and any key stops it. It signs you out on purpose, so you sign in to your agents again afterwards. Unsaved work in the kit's apps is lost. It does not clear the older
   items in Windows clipboard history (Windows + V).
 
