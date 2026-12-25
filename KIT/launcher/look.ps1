@@ -242,11 +242,10 @@ function Get-FrontName {
     if ($Set.title -eq 'kit') { 'USB KIT' } else { $Set.title }
 }
 
-function Get-TitleLines {
+function Get-TitleLines($name = (Get-FrontName)) {
     # The theme's own title, or the name you chose. Names too long for the screen are cut to whole letters.
     $file = Find-ThemeFile 'title' 'txt'
     if ($file) { return , @([IO.File]::ReadAllLines($file)) }
-    $name = Get-FrontName
     while ($name.Length -gt 1 -and (Get-BigWord $name)[0].Length -gt 66) { $name = $name.Substring(0, $name.Length - 1).TrimEnd() }
     $rows = Get-BigWord $name
     if (-not $rows[0].Trim()) { $rows = Get-BigWord 'USB KIT' }

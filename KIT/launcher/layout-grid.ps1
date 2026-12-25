@@ -3,7 +3,7 @@
 
 $GridCode = @'
 using System; using System.Collections.Generic; using System.Drawing; using System.Drawing.Drawing2D; using System.Drawing.Imaging; using System.Globalization; using System.Runtime.InteropServices; using System.Text;
-public class KitGrid {
+public partial class KitGrid {
     // Rows and columns count from Top and Left, so a design can sit in the middle of any window.
     // Colours are 0xRRGGBB. See = the window's own background shows through. Keep = leave the colour that is there.
     public const int Keep = -1, See = -2;
@@ -100,7 +100,7 @@ public class KitGrid {
         for (int i = 0; i <= last; i++) {
             char k = ch[i]; int f = fg[i], b = bg[i];
             if (k == Half) { if (f == b) k = ' '; else if (f == See) { k = Low; f = b; b = See; } }
-            if (k == ' ' || i == last) f = 0;
+            if (k == ' ' || (i == last && !Part)) f = 0;
             if (!whole && k == oldCh[i] && f == oldFg[i] && b == oldBg[i]) continue;
             oldCh[i] = k; oldFg[i] = f; oldBg[i] = b;
             if (next != i || i % W == 0) { sb.Append("\x1b[").Append(i / W + 1 + OutTop).Append(';').Append(i % W + 1 + OutLeft).Append('H'); if (Part) f0 = b0 = -9; }
@@ -289,7 +289,7 @@ function Start-Grid {
     # Builds the engine once, the first time it is needed. Some PCs do not allow it, and then the menu keeps its usual look.
     if ('KitRain' -as [type]) { return }
     if ($script:GridError) { throw $script:GridError }
-    try { Add-Type -TypeDefinition ($GridCode + $RainCode) -ReferencedAssemblies System.Drawing } catch { $script:GridError = 'This PC does not allow the drawing engine.'; throw $script:GridError }
+    try { Add-Type -TypeDefinition ($GridCode + $RainCode + $SceneCode + $OpeningCode) -ReferencedAssemblies System.Drawing } catch { $script:GridError = 'This PC does not allow the drawing engine.'; throw $script:GridError }
     [KitGrid]::Fine = (Get-WindowKind) -ne 'old'
 }
 function Get-Ink($hex) { [Convert]::ToInt32($hex.Substring(1), 16) }

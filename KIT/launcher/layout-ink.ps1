@@ -1,5 +1,5 @@
 # The main menu of Ink: the menu, one moving picture, and boxes with your own things. layouts.ps1 loads this file.
-# Its colours are in $Layouts in layouts.ps1. To add a picture: a case in KitGrid.Picture in layout-grid.ps1, and a name here.
+# Its colours are in $Layouts in layouts.ps1. To add a moving picture: a case in KitGrid.Picture in layout-grid.ps1, and a name here. Text art goes in KIT\art, see art.ps1.
 # Keep this file plain ASCII: PowerShell 5.1 misreads other characters without a BOM.
 
 $InkPictures = [ordered]@{ koi = 'Two koi'; dragon = 'Ink dragon'; circle = 'Circle that turns'; logo = 'Only the logo'; mountains = 'Mountains'; sea = 'Sea' }
@@ -8,20 +8,12 @@ $InkMinutes = 25      # one round of the focus timer
 
 # ---------------------------------------------------------------- the picture
 function Get-InkPicture {
-    # The one on show: the last one you looked at, else the one you kept.
-    foreach ($id in $script:InkNow, $Set.layoutPicture) { if ($id -and $InkPictures.Contains("$id")) { return "$id" } }
-    'koi'
+    # The one on show: the last one you looked at, else the one you kept, else the first one C goes through. The library is in art.ps1.
+    $picks = @(Get-ArtPicks)
+    foreach ($id in $script:InkNow, $Set.layoutPicture) { if ($id -and $id -in $picks) { return "$id" } }
+    $picks[0]
 }
-function Show-InkArt($g, $row, $col, $rows, $cols, $t, $p) {
-    $kind = Get-InkPicture; $bits = $null; $c = $script:T.ink
-    if ($kind -eq 'logo') {
-        $a = try { Get-Agent } catch { @{ id = ''; name = 'Kit' } }
-        $kind = if ($a.id -in 'claude', 'codex', 'opencode', 'grok') { $a.id } else { 'letter' }
-        # Your own agent gets its first letter.
-        if ($kind -eq 'letter') { [void](Get-BigWord 'A'); $bits = [string[]]$script:Letters["$($a.name)".Substring(0, 1).ToUpperInvariant()] }
-    }
-    $g.Picture($kind, $row, $col, $rows, $cols, $t, $c.back, $c.ink, $c.main, $p, $bits)
-}
+function Show-InkArt($g, $row, $col, $rows, $cols, $t, $p) { Show-ArtSlot $g (Get-InkPicture) $row $col $rows $cols $t $p }
 
 # ---------------------------------------------------------------- the boxes
 function Get-InkBoxIds { $all = @("$($Set.inkBoxes)".Split(',') | Where-Object { $InkBoxes.Contains($_) }); while ($all.Count -lt 2) { $all += 'empty' }; $all[0..1] }
@@ -131,19 +123,21 @@ function Show-InkName($g, $d, $row, $col, $wide) {
     else { $s = $d.name.ToCharArray() -join '  '; $g.Text($row + 3, $col, $s.Substring(0, [Math]::Min($wide, $s.Length)), $d.c.ink) }
 }
 function Show-InkChooser($g, $d, $row, $col, $wide) {
-    $c = $d.c; $id = Get-InkPicture; $name = $InkPictures[$id]
+    $c = $d.c; $id = Get-InkPicture; $name = Get-Short (Get-ArtName $id) 18
     $g.Text($row, $col, [string][char]0x25C4, $c.main); $g.Text($row, $col + 3, $name, $c.ink); $g.Text($row, $col + 22, $Arrow, $c.main)
     $keep = $id -eq $Set.layoutPicture
     $g.Text($row + 1, $col + 3, $(if ($wide -ge 48) { "C  change it      $(if ($keep) { 'this one is your default' } else { 'K  keep it as the default' })" } else { "C change  $(if ($keep) { 'your default' } else { 'K keep it' })" }), $c.soft)
 }
-function Show-InkKeys($g, $d, $row, $col, $wide, $lines) {
-    # The keys that are not in the menu, spread over the width. A lower window gives them two lines.
-    $c = $d.c; $all = @(, @('Ctrl+Space', 'Search')) + @($d.letters | ForEach-Object { , @($_.key, $_.name) }) + @(, @('C', 'Picture')) + @(, @('0', 'Shut down'))
+function Show-InkKeys($g, $d, $row, $col, $wide, $lines, $keyInk = $d.c.main, $textInk = $d.c.ink) {
+    # The keys that are not in the menu, spread over the width. A lower window gives them two lines. What does not fit is left out: it is in the Toolbox or the search too.
+    $change = $d.look.change
+    $all = @(, @('Ctrl+Space', 'Search')) + @($d.letters | ForEach-Object { , @($_.key, $_.name) }) + @(if ($change) { , @((Get-ChangeKey $d), $change) }) + @(, @('O', 'Options')) + @(, @('0', 'Shut down'))
+    foreach ($drop in 'A', 'D', 'Ctrl+Space', 'B', 'L') { $used = 0; foreach ($k in $all) { $used += $k[0].Length + 3 + $k[1].Length }; if ($used -le $wide * $lines) { break }; $all = @($all | Where-Object { $_[0] -ne $drop }) }
     $each = [int][Math]::Ceiling($all.Count / $lines)
     for ($l = 0; $l -lt $lines; $l++) {
         $part = @($all | Select-Object -Skip ($l * $each) -First $each); $used = 0; foreach ($k in $part) { $used += $k[0].Length + 1 + $k[1].Length }
         $gap = [Math]::Max(1, [Math]::Min(10, [Math]::Floor(($wide - $used) / [Math]::Max(1, $part.Count - 1)))); $q = $col
-        foreach ($k in $part) { $g.Text($row + $l, $q, $k[0], $c.main); $g.Text($row + $l, $q + $k[0].Length + 1, $k[1], $c.ink); $q += $k[0].Length + 1 + $k[1].Length + $gap }
+        foreach ($k in $part) { $g.Text($row + $l, $q, $k[0], $keyInk); $g.Text($row + $l, $q + $k[0].Length + 1, $k[1], $textInk); $q += $k[0].Length + 1 + $k[1].Length + $gap }
     }
 }
 function Get-InkLine($d, $id) {
@@ -223,8 +217,8 @@ function Read-InkKey($d, $key) {
         return $true
     }
     switch ("$($key.KeyChar)".ToUpperInvariant()) {
-        'C' { $script:InkNow = Get-Next $InkPictures.Keys (Get-InkPicture) 1; Play 'move'; return $true }
-        'K' { $Set.layoutPicture = Get-InkPicture; Save-Settings; Show-Note 'KEPT' "$($InkPictures[$Set.layoutPicture]) is your picture from now on."; [void](Update-LayoutData $d); return $true }
+        'C' { Step-Art; Play 'change'; return $true }
+        'K' { Save-ArtNow; Show-Note 'KEPT' "$(Get-ArtName $Set.layoutPicture) is your picture from now on."; [void](Update-LayoutData $d); return $true }
         'X' { if ($d.boxes) { $d.choose = @{ at = 0; ids = @(Get-InkBoxIds) } } else { Show-Note 'NO ROOM' 'The boxes show up in a bigger window, such as full screen.'; [void](Update-LayoutData $d) }; return $true }
         'N' { if (Test-InkBox $d 'new') { $d.saved = $null; $d.edit = @{ kind = 'task'; text = '' }; return $true } }
         'E' { if (Test-InkBox $d 'words') { $d.edit = @{ kind = 'words'; text = "$($Set.inkWords)" }; return $true } }

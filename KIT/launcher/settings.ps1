@@ -6,7 +6,7 @@ function Get-Next($keys, $now, $step) {
     $keys = @($keys); $i = [array]::IndexOf($keys, $now)
     $keys[($i + $step + $keys.Count) % $keys.Count]
 }
-function Switch-Setting($name) { $Set[$name] = -not $Set[$name]; Save-Settings }
+function Switch-Setting($name) { $Set[$name] = -not $Set[$name]; Save-Settings; Play $(if ($Set[$name]) { 'on' } else { 'off' }) }
 function Format-Switch($name) { if ($Set[$name]) { "$($C.green)ON" } else { "$($C.red)OFF" } }
 
 function Set-Access($step) {
@@ -31,11 +31,11 @@ $SettingRows = @(
     @{ label = 'Agent'
        value = { $a = Get-Agent; $a.name + $(if (-not (Test-Agent $a)) { "$($C.highlight)  not on this stick yet" }) }
        hint  = { "Needs $((Get-Agent).raw.account). More: add a file in KIT\agents." }
-       act   = { param($step) $Set.agent = Get-Next @(Get-Agents | ForEach-Object { $_.id }) (Get-Agent).id $step; Save-Settings } }
+       act   = { param($step) $Set.agent = Get-Next @(Get-Agents | ForEach-Object { $_.id }) (Get-Agent).id $step; Save-Settings; Play 'set' } }
     @{ label = 'Access'; value = { $(if ((Get-Level) -eq 'full') { $C.highlight }) + $Access[(Get-Level)][0] }; hint = { $Access[(Get-Level)][1] }
-       act   = { param($step) Set-Access $step }; redraw = $true }
+       act   = { param($step) Set-Access $step; Play 'set' }; redraw = $true }
     @{ label = 'Starts in'; value = { $Places[(Get-Place)][0] }; hint = { $Places[(Get-Place)][1] }
-       act   = { param($step) $Set.place = Get-Next $Places.Keys (Get-Place) $step; Save-Settings } }
+       act   = { param($step) $Set.place = Get-Next $Places.Keys (Get-Place) $step; Save-Settings; Play 'set' } }
     @{ label = 'Stay signed in'; value = { Format-Switch 'staySignedIn' }; hint = { 'Off = sign out every time the agent closes.' }
        act   = { Switch-Setting 'staySignedIn'; if (-not $Set.staySignedIn) { Remove-AllLogins } } }
     @{ label = 'Its instructions'; value = { 'Edit' }; hint = { 'How it should talk and work. Every agent reads them.' }; button = $true
@@ -48,14 +48,15 @@ $SettingRows = @(
     @{ label = 'Sign out'; value = { 'All agents' }; hint = { "$((Get-Agent).raw.loginNote)" }; button = $true
        act   = { Remove-AllLogins; $script:SettingNote = 'Signed out. No agent login is saved on this stick.' } }
     'LOOK AND SOUND'
-    @{ label = 'Look'; value = { Get-LayoutName }; hint = { 'The main menu. Ink is a whole theme: it changes every page.' }; button = $true; act = { Show-Looks } }
-    @{ label = 'Theme'; value = { $T.name }; hint = { 'Colours, art and the opening screen.' }; button = $true; act = { Show-Themes } }
+    @{ label = 'Theme'; value = { $T.name }; hint = { 'How the whole kit looks. Point at one and everything changes with it.' }; button = $true; act = { Show-Themes } }
+    @{ label = 'Theme options'; value = { $k = Get-MainOption $T.id; if ($k) { "$($Layouts[$T.id].options[$k].name): $(Get-OptionName $k)" } else { 'Colour and opening' } }; hint = { "What you can choose inside $($T.name). O on the main menu opens this too." }; button = $true; act = { Show-Themes -Options } }
+    @{ label = 'Customization'; value = { "ASCII art, $(@(Get-ArtPicks).Count) on C" }; hint = { 'Your art library, and which pictures C shows on the main menu.' }; button = $true; act = { Show-Customization } }
     @{ label = 'Colour'; value = { Format-Colour (Get-Colour $Set.theme) }; hint = { "For $($T.name). Every theme remembers its own." }
        open  = {
            param($row)
            $page = { "$(Get-PageHead 'Settings')$(Get-SettingsPage $pick)$(Get-CorePreview 0)" }
            if (Read-ColourPick ($row + 1) 28 $page { param($n) Get-CorePreview $n }) { $script:SettingNote = 'Colour saved.' } }
-       act   = { param($step) Set-Colour $Set.theme (Get-Next (Get-ColourChoices $T) (Get-Colour $Set.theme) $step); Save-Settings; [void](Use-Theme $Set.theme) }; redraw = $true }
+       act   = { param($step) Set-Colour $Set.theme (Get-Next (Get-ColourChoices $T) (Get-Colour $Set.theme) $step); Save-Settings; [void](Use-Theme $Set.theme); Play 'set' }; redraw = $true }
     @{ label = 'Name on the front'; value = { Get-FrontName }; hint = { 'Left / Right: your agent, USB KIT, or your own.' }
        act   = {
            param($step)
@@ -73,9 +74,13 @@ $SettingRows = @(
     @{ label = 'Animations'; value = { Format-Switch 'animations' }; hint = { 'Off = still picture, for slow PCs.' }; act = { Switch-Setting 'animations' } }
     @{ label = 'Core reacts to this PC'; value = { Format-Switch 'live' }; hint = { 'Faster when busy. Amber or red when something needs you.' }; act = { Switch-Setting 'live' } }
     @{ label = 'Sound effects'; value = { Format-Switch 'sound' }; hint = { '' }; act = { Switch-Setting 'sound'; Play 'launch' } }
+    @{ label = 'Sound set'; value = { $SoundSets[(Get-SoundSet)] }; hint = { if ((Get-SoundSet) -eq 'lab') { 'Soft sounds that fit each moment. Classic = the sounds the kit had before.' } else { 'The sounds the kit had before. New = a sound for every moment.' } }
+       act   = { param($step) $Set.sounds = Get-Next $SoundSets.Keys (Get-SoundSet) $step; Save-Settings; Play 'launch' } }
     @{ label = 'Voice'; value = { Format-Switch 'voice' }; hint = { '' }; act = { Switch-Setting 'voice'; Stop-Voice; Say 'Voice on.' } }
     @{ label = 'Voice style'; value = { $Voices[(Get-VoiceStyle)].name }; hint = { $Voices[(Get-VoiceStyle)].about }
        act   = { param($step) $Set.voiceStyle = Get-Next $Voices.Keys (Get-VoiceStyle) $step; Save-Settings; Say $Voices[(Get-VoiceStyle)].line } }
+    @{ label = 'Greeting'; value = { Format-Switch 'greeting' }; hint = { 'Good morning and the theme''s own line when the kit opens. Off = it just opens.' }
+       act   = { Switch-Setting 'greeting'; Stop-Voice; if ($Set.greeting) { Say (Add-Greeting $T.hello) } } }
     'SAFETY'
     @{ label = 'Check PC before vault'; value = { Format-Switch 'vaultScan' }; hint = { 'A quick trust scan before your passwords open.' }; act = { Switch-Setting 'vaultScan' } }
 )

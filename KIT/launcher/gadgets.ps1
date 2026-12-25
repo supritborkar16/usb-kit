@@ -6,7 +6,7 @@ $Extras = @(
     @{ key = 'J'; name = 'JARVIS';      info = 'Ask something, hear the answer';        run = { Start-Jarvis } },
     @{ key = 'B'; name = 'BRIEFING';    info = 'A spoken summary of this PC and kit';   run = { Show-Briefing } },
     @{ key = 'D'; name = 'DIAGNOSE';    info = 'Check this PC for common problems';     run = { Show-Diagnosis } },
-    @{ key = 'A'; name = 'ASCII ART';   info = 'Have Claude draw, or add your own art'; run = { Add-WebArt } },
+    @{ key = 'A'; name = 'ASCII ART';   info = 'Your art library, and what C shows';   run = { Show-Customization } },
     @{ key = 'L'; name = 'LOCKDOWN';    info = 'Close kit apps, sign out, lock the PC'; run = { Start-Lockdown } },
     @{ key = 'T'; name = 'TOOLBOX';     info = 'Missions, locker, scans and more';      run = { Show-Toolbox } }
 )
@@ -232,7 +232,7 @@ function Show-Diagnosis {
 }
 
 # ---------------------------------------------------------------- ASCII art from the web
-# Saves copied text as a normal theme folder, KIT\themes\art-<name>. Those folders are not put in Git.
+# Pictures go to the library, KIT\art (see art.ps1). An opening or a title belongs to a theme, so those become a theme folder, KIT\themes\art-<name>. Neither is put in Git.
 . (Join-Path $PSScriptRoot 'draw.ps1')
 $ArtSites = @(
     @('https://www.asciiart.eu', 'Pictures of almost anything. Asks you to keep the artist''s initials'),
@@ -240,7 +240,7 @@ $ArtSites = @(
     @('https://patorjk.com/software/taag/', 'Turns your words into big letters, for a title')
 )
 $ArtKinds = @(
-    @{ file = 'core';    w = 40;  h = 20; name = 'Picture on the left of the menu' },
+    @{ file = 'core';    w = 40;  h = 20; name = 'Your art library, for the picture on the main menu' },
     @{ file = 'opening'; w = 120; h = 29; name = 'Opening screen' },
     @{ file = 'title';   w = 66;  h = 6;  name = 'Big title' }
 )
@@ -257,7 +257,7 @@ function Get-CleanArt($text) {
     , @($lines | ForEach-Object { if ($_) { $_.Substring($indent) } else { '' } })
 }
 
-function Save-WebArt($lines, $kind, $name, $author, $colours, $about = 'Art added from a website') {
+function Save-WebArt($lines, $kind, $name, $author, $about) {
     # Starts from the look in use, so the colours, words and other art stay. Returns the theme id.
     if ($T.id -like 'art-*' -and -not $name) { $id = $T.id }
     else {
@@ -272,10 +272,6 @@ function Save-WebArt($lines, $kind, $name, $author, $colours, $about = 'Art adde
         New-Item -ItemType Directory -Force $dir | Out-Null
         Get-ChildItem -LiteralPath $T.dir -File | Where-Object { $_.Name -match '^((core|opening|title)\.txt|(core|opening|closing)\.gz|\w+\.wav|theme\.json)$' } | Copy-Item -Destination $dir
     }
-    if ($kind.file -eq 'core') {
-        # A drawn opening and closing show the old picture, so the new one gets the standard ones.
-        foreach ($f in 'core.gz', 'opening.gz', 'closing.gz', 'opening.wav') { Remove-Item -LiteralPath (Join-Path $dir $f) -Force -ErrorAction SilentlyContinue }
-    }
     [IO.File]::WriteAllText((Join-Path $dir "$($kind.file).txt"), ($lines -join "`r`n"), $Utf8)
     $file = Join-Path $dir 'theme.json'
     try { $json = [IO.File]::ReadAllText($file) | ConvertFrom-Json } catch { $json = New-Object PSObject }
@@ -284,20 +280,27 @@ function Save-WebArt($lines, $kind, $name, $author, $colours, $about = 'Art adde
         $names = @(@("$($json.author)" -split ', ') + $author | Where-Object { $_ } | Select-Object -Unique)
         $json | Add-Member author ($names -join ', ') -Force
     }
-    $palette = Get-Palette $colours
-    if ($palette) { $json | Add-Member colors $palette -Force }
     [IO.File]::WriteAllText($file, ($json | ConvertTo-Json -Depth 5), $Utf8)
     $id
 }
 
-function Save-Look($lines, $kind, $suggest, $author, $colours, $about) {
-    # Asks for a name, saves the look and switches to it.
+function Save-ToLibrary($lines, $suggest, $author, $about) {
+    # Asks for a name and saves a picture. Returns its id.
     $name = ''
-    if ($T.id -like 'art-*' -and -not $colours) { $name = Ask "Enter = add it to `"$($T.name)`", or type a name to make a new look" }
-    else { while (-not $name) { $name = Ask $(if ($suggest) { "Name this look (Enter = $suggest)" } else { 'Name this look' }); if (-not $name) { $name = $suggest } } }
-    $name = ($name -replace '[\x00-\x1f\x7f-\x9f]', '').Trim(); $name = $name.Substring(0, [Math]::Min(14, $name.Length))
+    while (-not $name) { $name = Ask $(if ($suggest) { "Name this art (Enter = $suggest)" } else { 'Name this art' }); if (-not $name) { $name = $suggest } }
+    $name = ($name -replace '[\x00-\x1f\x7f-\x9f]', '').Trim(); $name = $name.Substring(0, [Math]::Min(18, $name.Length))
     if ($null -eq $author) { $author = (Ask 'Who made the art? Name or initials (Enter = not known)') -replace '[\x00-\x1f\x7f-\x9f]', '' }
-    $id = Save-WebArt $lines $kind $name $author $colours $about
+    Save-Art $lines $name $author $about
+}
+
+function Save-Look($lines, $kind, $about) {
+    # An opening or a title: asks for a name, saves the look and switches to it.
+    $name = ''
+    if ($T.id -like 'art-*') { $name = Ask "Enter = add it to `"$($T.name)`", or type a name to make a new look" }
+    else { while (-not $name) { $name = Ask 'Name this look' } }
+    $name = ($name -replace '[\x00-\x1f\x7f-\x9f]', '').Trim(); $name = $name.Substring(0, [Math]::Min(14, $name.Length))
+    $author = (Ask 'Who made the art? Name or initials (Enter = not known)') -replace '[\x00-\x1f\x7f-\x9f]', ''
+    $id = Save-WebArt $lines $kind $name $author $about
     $script:Loaded = @{}
     $problem = Use-Theme $id
     if ($problem) { [void](Use-Theme $Set.theme); throw $problem }
@@ -312,6 +315,7 @@ function Open-ArtSite($url) {
 }
 
 function Add-WebArt {
+    # Returns the id of the new art when it went to the library.
     Add-Type -AssemblyName System.Windows.Forms
     while ($true) {
         Show-Page 'Add ASCII art'
@@ -322,15 +326,14 @@ function Add-WebArt {
         Say-Line '2. Select the picture there and press Ctrl+C. Include the artist''s initials if it has them.'
         Say-Line '3. Come back here and press Enter.'
         Say-Line
-        Say-Line 'Any size works for the menu picture: big art is redrawn smaller. Title up to 66 x 6, opening 120 x 29.' $C.dim
+        Say-Line 'Any size works for the menu picture: big art is made to fit. Title up to 66 x 6, opening 120 x 29.' $C.dim
         $pick = Ask 'D = draw     1-3 = open a site     Enter = use what I copied     Esc = back'
         if ($pick -eq '0') { return }
         if ($pick -eq 'd') {
             $d = $null
             try { $d = New-Drawing } catch [KitBack] { continue } catch { Say-Line; Say-Line $_.Exception.Message $C.red; Wait-Key }
             if (-not $d) { continue }
-            Save-Look $d.art $ArtKinds[0] $d.name $d.author $d.colours 'Drawn for you'
-            return
+            return (Save-ToLibrary $d.art $d.name $d.author 'Drawn for you')
         }
         if ($pick -match '^[1-3]$') { Open-ArtSite $ArtSites[[int]$pick - 1][0]; continue }
         $lines = Get-CleanArt ([Windows.Forms.Clipboard]::GetText())
@@ -339,24 +342,20 @@ function Add-WebArt {
             Say-Line; Say-Line 'This has emoji or other double-width characters, which push lines out of place. Try another picture.' $C.red; Wait-Key; continue
         }
         $w = [int]($lines | Measure-Object Length -Maximum).Maximum; $h = $lines.Count
+        if ($w -gt $ArtLimit[0] -or $h -gt $ArtLimit[1]) { Say-Line; Say-Line "This is $w x $h characters. The most I can keep is $($ArtLimit -join ' x ')." $C.red; Wait-Key; continue }
 
         Show-Page 'Is this the one?'
         $broad = [Console]::WindowWidth - 4; $tall = [Math]::Max(5, [Console]::WindowHeight - 14)
         foreach ($l in ($lines | Select-Object -First $tall)) { Say-Line $l.Substring(0, [Math]::Min($l.Length, $broad)) $C.accent }
         if ($h -gt $tall) { Say-Line "... and $($h - $tall) more lines, which are kept" $C.dim }
         Say-Line
-        $big = $w -gt 40 -or $h -gt 20
         $fits = @($ArtKinds | Where-Object { $_.file -eq 'core' -or ($w -le $_.w -and $h -le $_.h) })
-        for ($i = 0; $i -lt $fits.Count; $i++) { Say-Line "$($i + 1)  $($fits[$i].name)$(if ($big -and $fits[$i].file -eq 'core') { ' (redrawn smaller, you see it first)' })" }
+        for ($i = 0; $i -lt $fits.Count; $i++) { Say-Line "$($i + 1)  $($fits[$i].name)" }
         $n = 0
         if (-not [int]::TryParse((Ask 'Where should it go? (Esc = back)'), [ref]$n) -or $n -lt 1 -or $n -gt $fits.Count) { continue }
         $kind = $fits[$n - 1]
-        if ($big -and $kind.file -eq 'core') {
-            $lines = Get-SmallArt $lines
-            Show-Art 'The smaller version' $lines
-            if ((Ask 'Enter = use it     0 = choose another     Esc = back') -eq '0') { continue }
-        }
-        Save-Look $lines $kind '' $null $null 'Art added from a website'
+        if ($kind.file -eq 'core') { return (Save-ToLibrary $lines '' $null 'Added from a website') }
+        Save-Look $lines $kind 'Art added from a website'
         return
     }
 }

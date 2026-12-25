@@ -27,7 +27,7 @@ function Save-OwnColour($hex, [switch]$Forget) {
 }
 function Get-Swatch($name, $t) {
     if ($name -eq 'theme') { return , (Get-Rgb $t.ownAccent) }
-    if ($t.whole) { Start-Tint; return , (Get-Readable $(if ($name -like '#*') { Get-Rgb $name } else { [KitTint]::Paint(193, 18, 31, $Tints[$name], 356) }) $t.ground) }
+    if ($t.whole) { Start-Tint; return , (Get-Readable $(if ($name -like '#*') { Get-Rgb $name } else { $m = Get-Rgb $t.ownAccent; [KitTint]::Paint($m[0], $m[1], $m[2], $Tints[$name], (Get-Hue $m)) }) $t.ground) }
     if ($name -like '#*') { return , (Get-Rgb $name) }
     Start-Tint
     , [KitTint]::Paint(120, 200, 230, $Tints[$name], 195)
@@ -126,7 +126,7 @@ function Read-ColourPick($Top, $Left, [scriptblock]$Behind, [scriptblock]$Tick) 
                     }
                     default      { if ($key.KeyChar -eq '0') { return $false }; if ($key.KeyChar -in '+', '#') { $spot = $last; $typed = '' } }
                 }
-                if ($old -ne $spot -and $spot -lt $names.Count - 1) { $now = $names[$spot]; & $look $now; Play 'move' }
+                if ($old -ne $spot -and $spot -lt $names.Count - 1) { $now = $names[$spot]; & $look $now; Play 'change' }
             }
             $next += 50; $wait = $next - $clock.ElapsedMilliseconds
             if ($wait -gt 0) { Start-Sleep -Milliseconds $wait } else { $next = $clock.ElapsedMilliseconds }

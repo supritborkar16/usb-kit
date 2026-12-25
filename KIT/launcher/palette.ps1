@@ -214,7 +214,7 @@ $OtherWords = @{
     'SYSTEM CHECK' = 'version|missing|what works|what stays|traces|about'; 'SETTINGS' = 'options|preferences|configure|change'
     'THEMES' = 'theme|look|skin|design'; 'SHUT DOWN' = 'quit|exit|close|goodbye|bye|stop'
     'JARVIS' = 'voice mode|talk|speak|question|chat|conversation|ask jarvis'; 'BRIEFING' = 'summary|news|today|weather|good morning|update me'
-    'DIAGNOSE' = 'diagnostics|scan this pc|problem|slow|health|antivirus|errors|fix|this computer'; 'ASCII ART' = 'draw|drawing|art|picture'
+    'DIAGNOSE' = 'diagnostics|scan this pc|problem|slow|health|antivirus|errors|fix|this computer'; 'ASCII ART' = 'draw|drawing|art|picture|customization|customize|library'
     'LOCKDOWN' = 'panic|emergency|lock|lock the pc'; 'TOOLBOX' = 'tools|extras'
     'Workshop' = 'project|projects|folder|git|repository'; 'Idea to plan' = 'plan|steps'; 'Protocols' = 'routine|routines|timer|study|break'
     'Voice commands' = 'voice|microphone|listen|speak'; 'Missions' = 'tasks|task|todo|to do|deadline|deadlines|homework|assignment|what should i do today'
@@ -230,10 +230,10 @@ $SettingWords = @{
     'Access' = 'permission|allow|full access|look only|ask first'; 'Agent' = 'switch agent|which ai'; 'Starts in' = 'folder|whole pc'
     'Stay signed in' = 'login|remember'; 'Its instructions' = 'prompt|rules|personality'; 'Download or update' = 'install|get codex|get grok|get opencode'
     'Sign out' = 'log out|logout'; 'Background' = 'glass|transparent|see through|wallpaper|picture'; 'Animations' = 'motion|lag|slow|still'
-    'Core reacts to this PC' = 'live|busy'; 'Sound effects' = 'mute|silent|quiet|noise|sound'; 'Voice' = 'mute|silent|speak'; 'Voice style' = 'butler|sage|captain|male|female'
+    'Core reacts to this PC' = 'live|busy'; 'Sound effects' = 'mute|silent|quiet|noise|sound'; 'Sound set' = 'old sounds|new sounds|classic sounds|sound lab|roll back sounds'; 'Voice' = 'mute|silent|speak'; 'Greeting' = 'good morning|hello|welcome|start line'; 'Voice style' = 'butler|sage|captain|male|female'
     'Name on the front' = 'title|rename'; 'Colour' = 'color|tint'; 'Check PC before vault' = 'scan'
 }
-$OnOff = @{ sound = 'sound', 'sounds', 'sound effects'; voice = 'voice', 'speaking'; animations = 'animations', 'animation', 'motion' }
+$OnOff = @{ sound = 'sound', 'sounds', 'sound effects'; voice = 'voice', 'speaking'; greeting = 'greeting', 'greetings'; animations = 'animations', 'animation', 'motion' }
 
 function New-PaletteItem($kind, $id, $name, $info, $words, $run, $arg, $boost, [switch]$Every) {
     @{ kind = $kind; id = "$($kind):$id"; name = $name; info = $info; words = $words; run = $run; arg = $arg; boost = $boost; every = [bool]$Every }
@@ -244,14 +244,13 @@ function Get-KitActions {
     foreach ($m in @($Menu) + @($Extras) + @($Tools)) {
         $name = if ($m.name -ceq $m.name.ToUpper()) { switch ($m.name) { 'AI AGENT' { 'AI agent' } 'ASCII ART' { 'ASCII art' } default { $m.name.Substring(0, 1) + $m.name.Substring(1).ToLower() } } } else { $m.name }
         $words = @($m.also) + @($m.say) + @("$($OtherWords[$m.name])" -split '\|') | Where-Object { $_ }
-        if ($m.name -eq 'THEMES' -and (Get-Command Show-Looks -ErrorAction Ignore)) { $words = @($words | Where-Object { $_ -ne 'look' }) }      # that has its own page then
         New-PaletteItem 'Action' $m.name $name $m.info ($words -join '|') $m.run $null 60
     }
     # Pages that change how the kit looks, opened at once instead of through Settings.
-    if (Get-Command Show-Looks -ErrorAction Ignore) { New-PaletteItem 'Action' 'looks' 'Change the look' 'How the main menu is laid out' 'look|looks|layout|layouts|menu look|main menu' { Show-Looks } $null 50 }
+    New-PaletteItem 'Action' 'looks' 'Theme options' 'The sky, the album, the picture, the colour' 'theme options|change the look|looks|layout|layouts|menu look' { Show-Themes -Options } $null 50
     if (Get-Command Show-Backgrounds -ErrorAction Ignore) { New-PaletteItem 'Action' 'background' 'Background' 'Black, glass, or your own picture' "$($SettingWords['Background'])|backgrounds" { Show-Backgrounds } $null 50 }
     if (Get-Command Read-ColourPick -ErrorAction Ignore) { New-PaletteItem 'Action' 'colour' 'Colour' "For the theme you use now" 'color|colours|colors|tint|accent|change the colour' { Show-ColourList } $null 50 }
-    if (Get-Command Show-RainOpening -ErrorAction Ignore) { New-PaletteItem 'Action' 'rain' 'Rain opening' 'Plays it now. Any key ends it' 'rain|purple rain|opening|intro|start screen' { [void](Show-RainOpening -Now) } $null 30 }
+    if (Get-Command Start-Opening -ErrorAction Ignore) { New-PaletteItem 'Action' 'rain' 'Play the opening' 'Of the theme you use now. Any key ends it' 'opening|intro|start screen|splash|rain|purple rain' { Start-Opening -Now } $null 30 }
     # Python has no row on the main menu. Its page (your scripts and a prompt) opens from here.
     New-PaletteItem 'Action' 'PYTHON' 'Python' 'Your scripts, or a Python prompt' $OtherWords['PYTHON'] { Start-Python } $null 60
     New-PaletteItem 'Action' 'biggest' 'Biggest files on this stick' 'Reads only. Changes nothing.' 'biggest files|large|largest|big|size|space|what takes up space|usb' { Show-Biggest } $null 50
@@ -269,16 +268,13 @@ function Get-KitActions {
 function Get-PaletteItems {
     # Everything except files, which the search keeps itself.
     Get-KitActions
-    $direct = @('Theme'; if (Get-Command Show-Looks -ErrorAction Ignore) { 'Look' }; if (Get-Command Show-Backgrounds -ErrorAction Ignore) { 'Background' }; if (Get-Command Read-ColourPick -ErrorAction Ignore) { 'Colour' })
+    $direct = @('Theme', 'Theme options'; if (Get-Command Show-Backgrounds -ErrorAction Ignore) { 'Background' }; if (Get-Command Read-ColourPick -ErrorAction Ignore) { 'Colour' })
     for ($i = 0; $i -lt $SettingRows.Count; $i++) {
         $s = $SettingRows[$i]
         if ($s -is [string] -or $s.label -in $direct) { continue }
         New-PaletteItem 'Setting' $s.label $s.label 'Opens Settings on this line' "$($SettingWords[$s.label])|setting|settings" { Show-Settings $args[0] } $i 20
     }
-    if (Get-Command Show-Looks -ErrorAction Ignore) {      # layouts.ps1
-        foreach ($id in $Layouts.Keys) { New-PaletteItem 'Look' "layout:$id" "$($Layouts[$id].name) look" $Layouts[$id].about 'menu look layout' { Switch-Look $args[0] } $id 12 }
-    }
-    foreach ($id in @(Get-ThemeIds)) { New-PaletteItem 'Look' $id "$($id.Substring(0, 1).ToUpper() + $id.Substring(1)) theme" 'Changes the look now' 'theme look colours' { Switch-Theme $args[0] } $id 5 }
+    foreach ($id in @(Get-ThemeIds)) { New-PaletteItem 'Look' $id "$(if ($Layouts[$id].whole) { $Layouts[$id].name } else { $id.Substring(0, 1).ToUpper() + $id.Substring(1) }) theme" 'Changes the look now' 'theme look colours' { Switch-Theme $args[0] } $id 5 }
     foreach ($p in @(Read-Json $ProjectFile)) { New-PaletteItem 'Project' $p.path $p.name (Get-ProjectPath $p) 'project' { Open-Project $args[0] } $p 40 }
     foreach ($f in @(Get-ChildItem -LiteralPath $Scripts -Filter '*.py' -File -ErrorAction SilentlyContinue)) { New-PaletteItem 'Script' $f.Name $f.Name 'Runs in this window' 'python|script' { Start-Script $args[0] } $f.FullName 25 }
     foreach ($m in @(Get-Missions -Open)) { New-PaletteItem 'Mission' $m.at $m.text $(if ($m.due) { "Due $(Format-Due $m.due)" } else { 'No date' }) 'mission|task' { Show-OneMission $args[0] } $m 10 -Every }
@@ -377,10 +373,6 @@ function Switch-Theme($id) {
     $problem = Use-Theme $id
     if ($problem) { [void](Use-Theme $Set.theme); throw $problem }
     $Set.theme = $id; Save-Settings; Show-Note 'NEW LOOK' "$($T.name). Press 5 to see them all."
-}
-function Switch-Look($id) {
-    $Set.layout = $id; $script:LayoutBroken = $null; Save-Settings
-    Show-Note 'NEW LOOK' "$($Layouts[$id].name).$(if ($id -ne 'reactor' -and -not (Test-Window)) { ' Make this window bigger to see it.' })"
 }
 function Show-ColourList {
     # The colour list from Settings, on a page of its own. Another window size closes the list, so then it opens again.

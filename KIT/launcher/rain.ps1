@@ -1,4 +1,4 @@
-# The opening where the name forms out of purple rain. layouts.ps1 loads this file.
+# The opening where the name forms out of purple rain. Any theme can have it instead of its own, see openings.ps1. layouts.ps1 loads this file.
 # Keep this file plain ASCII: PowerShell 5.1 misreads other characters without a BOM.
 
 $RainCode = @'
@@ -108,10 +108,10 @@ function Show-RainOpening([switch]$Now) {
         $ink = Get-LookColours @{ back = '#02030a'; rain = '#7a5cff'; from = '#ffffff'; to = '#a78bfa' } @('rain', 'to') 'rain'
         # Your theme's own title is used as it is. Any other name is set in smooth letters.
         $rows = $null; $word = $null
-        if (Find-ThemeFile 'title' 'txt') { $rows = [string[]](Get-FrontWord ($g.W - 4)) } else { $word = New-Object KitWord ((Get-FrontName).ToUpper()), 'Segoe UI Semibold', $false, 6, ($g.W - 16), 0.07 }
-        $rain = New-Object KitRain $g, $word, $rows, "$($T.hello)", $ink.back, $ink.rain, $ink.from, $ink.to
+        if (Find-ThemeFile 'title' 'txt') { $rows = [string[]](Get-FrontWord ($g.W - 4)) } else { $word = New-Object KitWord ((Get-OpeningName).ToUpper()), 'Segoe UI Semibold', $false, 6, ($g.W - 16), 0.07 }
+        $rain = New-Object KitRain $g, $word, $rows, $(if ($Set.greeting) { "$($T.hello)" } else { '' }), $ink.back, $ink.rain, $ink.from, $ink.to
         # At the end it fades into the page that comes next.
-        $look = $Layouts[(Get-LayoutId)]; $next = if ($look.colours) { Get-Ink $look.colours.back } else { 0 }
+        $next = if ($script:T.whole) { $script:T.ink.back } else { 0 }
         Clear-Keys
         Play 'opening'
         [void][KitRain]::timeBeginPeriod(1); $quick = $true

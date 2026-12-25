@@ -27,7 +27,7 @@ $Apps = [ordered]@{
     'Python'      = Join-Path $Kit 'apps\python\python.exe'
 }
 
-$Set = @{ staySignedIn = $true; animations = $true; sound = $true; voice = $true; transparent = $false; theme = 'reactor'; agent = 'claude'; access = 'ask'; place = 'pc'
+$Set = @{ staySignedIn = $true; animations = $true; sound = $true; sounds = 'lab'; voice = $true; greeting = $true; transparent = $false; theme = 'reactor'; agent = 'claude'; access = 'ask'; place = 'pc'
     colour = 'theme'; colours = ''; title = 'agent'; live = $true; voiceStyle = 'butler'; vaultScan = $true; back = ''; backGlass = 50; backPicture = ''; backBright = 80; backLimit = 100; ownColours = ''; brief = 'time,battery,space,uptime,missions,ideas,backup,news'; news = '' }
 try {
     $saved = Get-Content -LiteralPath $CfgFile -Raw | ConvertFrom-Json
@@ -187,8 +187,8 @@ function Use-Theme($id) {
 function Find-ThemeFile($name, [string[]]$types) {
     if ($script:T.whole -and $types -notcontains 'wav') { return }      # a whole theme borrows only the sounds
     foreach ($type in $types) {
-        $file = Join-Path $T.dir "$name.$type"
-        if ($T.dir -and (Test-Path -LiteralPath $file -PathType Leaf)) { return $file }
+        $file = Join-Path $script:T.dir "$name.$type"
+        if ($script:T.dir -and (Test-Path -LiteralPath $file -PathType Leaf)) { return $file }
     }
 }
 
@@ -236,9 +236,9 @@ function Read-Art($file, [scriptblock]$EachFrame, [switch]$Raw) {
     } finally { $reader.Close() }
 }
 
-function Read-Title {
+function Read-Title($name = (Get-FrontName)) {
     # The big title, coloured left to right. Get-TitleFrame adds the glint passing over it.
-    $lines = @(Get-TitleLines | ForEach-Object { $_ } | Select-Object -First 6 | ForEach-Object { $BadCodes.Replace($_, '').Replace($E, '') })
+    $lines = @(Get-TitleLines $name | ForEach-Object { $_ } | Select-Object -First 6 | ForEach-Object { $BadCodes.Replace($_, '').Replace($E, '') })
     $w = [Math]::Min(66, [int]($lines | Measure-Object Length -Maximum).Maximum)
     if ($w -lt 1) { throw 'title.txt is empty.' }
     $lines = @($lines | ForEach-Object { $_.PadRight($w).Substring(0, $w) })
@@ -292,16 +292,18 @@ function Get-TitleReveal($title, $step) {
 }
 
 $script:Loaded = @{}
-function Get-ThemeArt {
+function Get-ThemeArt($Slot = (Get-ArtId)) {
     # Core and title of the current theme, placed for the current window size.
     # A theme with a broken or missing file borrows the original look, and says so.
+    # $Slot = a picture from the library that takes the place of the core, see art.ps1. 'own' = the core of the theme.
     # Art for another place in the window is dropped, so resizing does not fill the memory.
     $place = "$($script:Row0),$($script:Col0)"
     if ($script:LoadedAt -ne $place) { $script:Loaded = @{}; $script:LoadedAt = $place }
-    $key = "$($T.id)|$($T.hue)|$(Get-FrontName)$(if ($T.whole) { $T.rgb.highlight })"
+    $key = "$($T.id)|$($T.hue)|$(Get-FrontName)$(if ($T.whole) { $T.rgb.highlight })|$Slot"
     if ($script:Loaded[$key]) { return $script:Loaded[$key] }
     $art = @{ hold = 1; problem = $null; core = New-Object Collections.Generic.List[string] }
     if ($T.whole) { $art.core.Add(''); try { $art.grid = New-WholeArt 3 3 40 20 } catch { } }      # it paints its own picture, see layouts.ps1
+    elseif ($Slot -ne 'own') { $art.core.Add(''); try { $art.grid = New-ArtGrid $Slot 3 3 40 20 } catch { $art.problem = $_.Exception.Message } }
     else { try {
         $file = Find-ThemeFile 'core' 'txt', 'gz'
         if (-not $file) { throw 'There is no core.txt or core.gz.' }
@@ -334,7 +336,7 @@ function Show-Steady($clock, $n, $ms) {
 function Show-Opening {
     # The theme's own opening, or its core appearing line by line if it has none.
     if (-not $Set.animations -or -not (Test-Window)) { return }
-    $art = Get-ThemeArt
+    $art = Get-ThemeArt; $title = try { Read-Title (Get-OpeningName) } catch { $art.title }
     Clear-All
     Out-Raw "$E[?25l"
     $file = Find-ThemeFile 'opening' 'txt', 'gz'
@@ -346,23 +348,23 @@ function Show-Opening {
                 param($f)
                 if (-not $state.clock) { Play 'opening'; $state.clock = [Diagnostics.Stopwatch]::StartNew() }
                 if ($Set.transparent) { $f = Remove-Black $f }
-                if ($state.n -ge 96) { $f += Get-TitleReveal $art.title ($state.n - 96) }
+                if ($state.n -ge 96) { $f += Get-TitleReveal $title ($state.n - 96) }
                 Out-Raw "$E[?2026h$f$E[?2026l"
                 $state.n++
                 Show-Steady $state.clock $state.n 40
             }
             return
         }
-        if ($own) { Play 'opening' } else { Play 'launch' }
+        if ($own -and (Get-SoundFile 'opening') -eq $own) { Play 'opening' } else { Play 'start' }
         $clock = [Diagnostics.Stopwatch]::StartNew(); $n = 0
         if ($file) {
             foreach ($f in (Read-TextArt $file 1 1 $Wide $High)) { Out-Raw $f; $n++; if (-not (Show-Steady $clock $n $T.openingMs)) { return } }
             Clear-All
             $clock.Restart(); $n = 0
         }
-        $rows = @((Get-CoreFrame $art 0) -split "(?=$E\[\d+;\d+H)" | Where-Object { $_ })
+        $rows = @((Get-CoreFrame $art 0) -replace '\x1b\[\?2026[hl]' -split "(?=$E\[\d+;\d+H)" | Where-Object { $_ })
         for ($i = 0; $i -lt 29; $i++) {
-            $out = Get-TitleReveal $art.title $i
+            $out = Get-TitleReveal $title $i
             if ($i -lt $rows.Count) { $out = $rows[$i] + $out }
             if ($i -lt 19) { $out += "$(At (4 + $i) 3)$($C.black)$($C.highlight)$($HLine * 40)" }
             Out-Raw $out
@@ -379,7 +381,7 @@ function Show-Closing {
         # A theme without a drawn closing can still have its own sound. Wait for it, up to three seconds.
         $wav = Find-ThemeFile 'closing' 'wav'
         if ($wav -and $Set.sound) {
-            Clear-All; Play 'closing'
+            Clear-All; Play 'closing'; $wav = Get-SoundFile 'closing'
             try { $b = [IO.File]::ReadAllBytes($wav); Start-Sleep -Milliseconds ([Math]::Min(3000, 1000.0 * $b.Length / [Math]::Max(1, [BitConverter]::ToInt32($b, 28)))) } catch { }
         }
         return
@@ -404,13 +406,7 @@ function Show-Decode($r, $col, $text, $colour) {
     Out-Raw "$(At $r $col)$colour$text$($C.text)$E[K"
 }
 
-function Play($name) {
-    if (-not $Set.sound) { return }
-    $file = Find-ThemeFile $name 'wav'
-    if (-not $file) { $file = Join-Path $Themes "reactor\$name.wav" }
-    try { (New-Object Media.SoundPlayer $file).Play() } catch { }
-}
-
+. (Join-Path $PSScriptRoot 'sounds.ps1')
 . (Join-Path $PSScriptRoot 'voice.ps1')
 
 # ---------------------------------------------------------------- simple screens
@@ -577,6 +573,7 @@ function Get-DayPart([int]$Hour = (Get-Date).Hour) {
     if ($Hour -lt 5 -or $Hour -ge 22) { 'night' } elseif ($Hour -lt 12) { 'morning' } elseif ($Hour -lt 17) { 'afternoon' } else { 'evening' }
 }
 function Get-Greeting([int]$Hour = (Get-Date).Hour) { $part = Get-DayPart $Hour; if ($part -eq 'night') { 'Hello, night owl' } else { "Good $part" } }
+function Add-Greeting($rest) { if ($Set.greeting) { "$(Get-Greeting). $rest" } else { $rest } }      # Greeting is a row in Settings
 
 # ---------------------------------------------------------------- main menu
 $Menu = @(
@@ -652,7 +649,7 @@ function Show-Frame($selected, $reveal, $quick) {
         Out-Raw (Get-ItemLine $i $selected)
         if ($reveal -and $Set.animations) { Start-Sleep -Milliseconds 35 }
     }
-    Out-Raw "$(Get-MissionLines)$(At 27 50)$($C.accent)$ExtrasHint$(At 28 50)$($C.dim)Number, letter or arrows and Enter    Ctrl+Space or / = find it"
+    Out-Raw "$(Get-MissionLines)$(At 23 3)$($C.dim)C = another picture   O = options$(At 27 50)$($C.accent)$ExtrasHint$(At 28 50)$($C.dim)Number, letter or arrows and Enter    Ctrl+Space or / = find it"
 }
 
 function Show-Short($title, $rows, $at, $foot) {
@@ -752,7 +749,7 @@ function Read-Reactor($selected, $reveal, $quick) {
         $tick++
         while ([Console]::KeyAvailable) {
             $key = [Console]::ReadKey($true)
-            if (Test-PaletteKey $key -Slash) { Open-Palette { Out-Raw "$(Get-CoreFrame $art $spin)$($art.title.still)"; Show-Frame $selected $false $true } }
+            if (Test-PaletteKey $key -Slash) { if ($art.grid) { $art.grid.fresh = $true }; Open-Palette { Out-Raw "$(Get-CoreFrame $art $spin)$($art.title.still)"; Show-Frame $selected $false $true }; if ($art.grid) { $art.grid.fresh = $true } }
             $was = $selected
             $trail = ("$trail $($key.Key)" -split ' ' | Select-Object -Last 8) -join ' '
             if ($trail -eq $SecretKeys) { return 200 }
@@ -762,9 +759,16 @@ function Read-Reactor($selected, $reveal, $quick) {
                 'Enter'     { return $selected }
                 'Escape'    {
                     if ($script:EscAt -and ([DateTime]::Now - $script:EscAt).TotalSeconds -lt 3) { return $Menu.Count - 1 }
-                    $script:EscAt = [DateTime]::Now; Show-Note 'PRESS ESC AGAIN TO SHUT DOWN' 'Or carry on with any other key.'
+                    $script:EscAt = [DateTime]::Now; Play 'notice'; Show-Note 'PRESS ESC AGAIN TO SHUT DOWN' 'Or carry on with any other key.'
                 }
             }
+            if ($key.Key -eq 'C') {
+                Step-Art; $art = Get-ThemeArt; $spin = 0.0; Play 'change'
+                Out-Raw "$(-join (3..22 | ForEach-Object { "$(At $_ 3)$($C.black)$(' ' * 40)" }))$(Get-CoreFrame $art 0)"
+                Show-Note "PICTURE: $((Get-Short (Get-ArtName (Get-ArtId)) 30).ToUpper())" 'C = next   K = keep it   A = choose which ones'; Out-Raw (Get-Telemetry 0)
+            }
+            elseif ("$($key.KeyChar)" -eq 'o') { $script:LayoutItem = @{ name = 'Themes'; run = { Show-Themes -Options } }; return 300 }
+            elseif ($key.Key -eq 'K') { Save-ArtNow; Play 'keep'; Show-Note 'KEPT' 'This is your picture from now on.'; Out-Raw (Get-Telemetry 0) }
             for ($i = 0; $i -lt $Menu.Count; $i++) {
                 if ($Menu[$i].key -eq "$($key.KeyChar)") { Out-Raw "$(Get-ItemLine $was -1)$(Get-ItemLine $i $i)"; return $i }
             }
@@ -779,7 +783,7 @@ function Read-Reactor($selected, $reveal, $quick) {
 }
 
 function Get-CoreFrame($art, $tick, $level = 'calm') {
-    if ($art.grid) { return "$(Get-WholeArt $art.grid $tick)$($C.black)" }
+    if ($art.grid) { $f = Get-WholeArt $art.grid $tick; if ($Set.transparent -and -not $T.whole) { $f = Remove-Black $f }; return "$f$($C.black)" }
     # Frames are converted the first time they are shown, so nothing has to wait for it.
     $i = [int][Math]::Floor($tick / $art.hold) % $art.core.Count
     if ($Set.transparent -and $art.core[$i].Contains("$E[48;2;0;0;0m")) { $art.core[$i] = Remove-Black $art.core[$i] }
@@ -799,104 +803,9 @@ function Show-Engage($i) {
     }
 }
 
-# ---------------------------------------------------------------- theme picker
-function Show-Themes {
-    $script:TryColour = @{}
-    try { Read-ThemePick } finally { $script:TryColour = @{}; [void](Use-Theme $Set.theme) }      # Esc: back to what was kept
-}
-function Save-ThemePick($id) {
-    # Keeps the theme, and every colour that was changed on the page.
-    foreach ($k in @($script:TryColour.Keys)) { Set-Colour $k $script:TryColour[$k] }
-    $script:TryColour = @{}; $Set.theme = $id; Save-Settings
-}
-function Read-ThemePick {
-    $ids = @(Get-ThemeIds)
-    if (-not $ids) { throw "No themes were found in $Themes" }
-    # Each row shows the theme in its own accent colour.
-    $list = @(foreach ($id in $ids) { try { Read-Theme $id } catch { @{ id = $id; name = $id; about = $_.Exception.Message; author = ''; rgb = @{ accent = @(255, 80, 80) } } } })
-    $at = [Math]::Max(0, [array]::IndexOf($ids, $Set.theme))
-    $rows = 11; $tick = 0; $draw = $true; $resized = $false; $foot = 'Up/Down, then Enter to use it. Esc = back'
-    $page = {
-        # The whole page, ready to print.
-        $out = "$E[?25l$(Get-CoreFrame $art 0)$($art.title.still)$(At 1 3)$($C.dim)$($T.header)  $($HLine * 3)  THEMES"
-        $out += "$(At 9 50)$($C.highlight)CHOOSE A LOOK$(At 10 50)$($C.dim)$($HLine * 66)"
-        $first = [Math]::Max(0, [Math]::Min($at - 5, $list.Count - $rows))
-        for ($i = $first; $i -lt [Math]::Min($list.Count, $first + $rows); $i++) {
-            $t2 = $list[$i]
-            $paint = "$E[38;2;$($(if ($t2.whole) { $t2.rgb.highlight } else { $t2.rgb.accent }) -join ';')m"
-            $mark = if ($t2.id -eq $Set.theme) { 'IN USE' } else { '' }
-            $back = if ($i -eq $at) { "$($C.bar)$($C.highlight)$Arrow " } else { "$($C.black)  " }
-            $about = "$($t2.about)".PadRight(42).Substring(0, 41) + ' '
-            $out += "$(At (11 + $i - $first) 50)$back$paint$($Block * 2) $($C.white)$("$($t2.name)".PadRight(14).Substring(0, 14)) $($C.text)$about$($C.highlight)$($mark.PadLeft(6))$($C.black)"
-        }
-        $out += "$(At 22 50)$($C.dim)$($HLine * 66)$(At 24 3)$($C.green)$($T.status)"
-        if ($problem) {
-            $problem = $problem.PadRight(66).Substring(0, 66)
-            $out += "$(At 23 50)$($C.red)This theme needs fixing:$(At 24 50)$($C.text)$problem"
-        } else { $out += "$(At 23 50)$($C.dim)$(if ($T.whole) { "One whole theme: colours, menu and every page$(' ' * 20)" } else { "Folder: $($C.text)KIT\themes\$($T.id)" })$(if ($T.author) { "$($C.dim)   by $($C.text)$($T.author)" })" }
-        if (-not $problem) {
-            $now = Get-Colour $T.id
-            $out += "$(At 24 50)$($C.dim)Colour: $E[38;2;$((Get-Swatch $now $T) -join ';')m$($Block * 3) $($C.text)$("$(Format-Colour $now)".PadRight(16))$($C.highlight)C$($C.dim) = see them all, or add your own"
-        }
-        $out += "$(At 26 50)$($C.dim)Up/Down theme   Left/Right colour   Enter keep   P opening   Esc back"
-        $out += "$(At 27 50)$($C.dim)Make your own: open KIT\themes\README.md"
-        $out
-    }
-    $short = @(for ($i = 0; $i -lt $list.Count; $i++) { @{ key = "$($i + 1)"; name = $list[$i].name; info = $list[$i].about } })
-    $clock = [Diagnostics.Stopwatch]::StartNew(); $next = 0
-    Clear-Keys
-    while ($true) {
-        if ($resized -or -not (Test-Window)) {
-            $pick = Read-Short 'THEMES' $short $at $foot
-            $resized = $false; $draw = $true
-            if ($pick -eq -2) { return }
-            if ($pick -eq -1) { $at = $script:ShortAt; continue }
-            $at = $pick
-            if (Use-Theme $ids[$at]) { $foot = 'That theme needs fixing. Pick another. Esc = back'; continue }
-            Save-ThemePick $ids[$at]; return
-        }
-        if ($draw) {
-            $problem = Use-Theme $ids[$at]
-            $art = Get-ThemeArt
-            if (-not $problem) { $problem = $art.problem }
-            Clear-All
-            Out-Raw (-join (& $page))
-            $draw = $false; $tick = 0; $next = $clock.ElapsedMilliseconds
-        }
-        if ($Set.animations) { Out-Raw "$E[?2026h$(Get-CoreFrame $art $tick)$(Get-TitleFrame $art.title $tick)$E[?2026l" }
-        $tick++
-        while (-not $draw -and [Console]::KeyAvailable) {
-            $key = [Console]::ReadKey($true)
-            if (Test-PaletteKey $key -Slash) { Open-Palette }
-            if ($key.Key -eq 'UpArrow') { $at = ($at + $ids.Count - 1) % $ids.Count; $draw = $true; Play 'move' }
-            elseif ($key.Key -eq 'DownArrow') { $at = ($at + 1) % $ids.Count; $draw = $true; Play 'move' }
-            elseif ($key.Key -in 'LeftArrow', 'RightArrow' -and -not $problem) {
-                $script:TryColour[$T.id] = Get-Next (Get-ColourChoices $T) (Get-Colour $T.id) $(if ($key.Key -eq 'LeftArrow') { -1 } else { 1 })
-                $list[$at] = Read-Theme $ids[$at]; $draw = $true; Play 'move'
-            }
-            elseif ($key.Key -eq 'P') { Show-Opening; $draw = $true }
-            elseif ($key.Key -eq 'C' -and -not $problem) {
-                $draw = $true; $resized = $script:Size -ne (Get-Size)
-                if (-not $resized) { [void](Read-ColourPick ($script:Row0 + 11) ($script:Col0 + 52) { $list[$at] = Read-Theme $ids[$at]; $art = Get-ThemeArt; & $page } { param($n) $art = Get-ThemeArt; "$(Get-CoreFrame $art $n)$(Get-TitleFrame $art.title $n)" }) }
-                $list[$at] = Read-Theme $ids[$at]
-            }
-            elseif ($key.Key -eq 'Escape' -or $key.KeyChar -eq '0') { return }
-            elseif ($key.Key -eq 'Enter' -and -not $problem) {
-                Save-ThemePick $ids[$at]
-                Show-Opening
-                Say $T.hello
-                return
-            }
-        }
-        if ($script:Size -ne (Get-Size)) { $resized = $true }
-        $next += 50
-        $wait = $next - $clock.ElapsedMilliseconds
-        if ($wait -gt 0) { Start-Sleep -Milliseconds $wait } else { $next = $clock.ElapsedMilliseconds }
-    }
-}
-
 # ---------------------------------------------------------------- start
 Join-Look -Start
+try { Import-OldArt } catch { }      # art that was saved as a theme, see art.ps1
 if ($Set.theme -notin @(Get-ThemeIds)) { $Set.theme = 'reactor' }
 if ($Set.colour -ne 'theme') { if (-not $Set.colours) { Set-Colour $Set.theme $Set.colour }; $Set.colour = 'theme' }      # one colour for all themes, from an older settings file
 [void](Use-Theme $Set.theme)
@@ -920,10 +829,10 @@ try {
     Out-Raw "$E[?25l"
     $reveal = $false
     if ($Set.animations -and (Test-Window)) {
-        if (-not (Show-RainOpening)) { Show-Opening; Clear-All }
+        Start-Opening; if (-not $script:T.whole) { Clear-All }
         $reveal = $true
     }
-    Say "$(Get-Greeting). $($T.hello) $(Get-StartupLine)"
+    Say "$(if ($Set.greeting) { Add-Greeting $T.hello }) $(Get-StartupLine)"      # warnings, like a low battery, are spoken either way
     Show-Welcome
 
     $selected = 0
@@ -947,6 +856,7 @@ try {
         }
         Save-Handoff -Quick
         if ($script:Leave) { break }
+        if (-not $script:Jump) { Play 'back' }
         $Stats.pause = $false
         $Host.UI.RawUI.WindowTitle = 'My USB Kit'
     }

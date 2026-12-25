@@ -232,7 +232,7 @@ function Show-Welcome {
             return
         }
         $h | Add-Member welcomed "$me $($h.at)" -Force; try { Write-Json $HandoffFile $h } catch { }
-        Say 'Welcome back.' -Add
+        if ($Set.greeting) { Say 'Welcome back.' -Add }
         if (Read-HandoffPage 'Welcome back' $true) { Resume-Work }
     } catch [KitBack] { } catch { Show-Note 'WELCOME BACK COULD NOT OPEN' $_.Exception.Message }
     finally { Out-Raw "$E[?25l"; Clear-All }
